@@ -7,6 +7,9 @@ import { saveFood, type Food } from './foods';
 
 export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 export type MealSlot = (typeof MEAL_SLOTS)[number];
+export const MEAL_LABELS: Record<MealSlot, string> = {
+  breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks',
+};
 
 export type LogEntry = {
   id: string;
@@ -84,6 +87,10 @@ export async function updateEntryQuantity(db: Database, entry: LogEntry, quantit
   await db.runAsync('UPDATE log_entry SET quantity = ?, nutrients = ? WHERE id = ?', [
     quantity, JSON.stringify(nutrients), entry.id,
   ]);
+}
+
+export async function moveLogEntry(db: Database, id: string, slot: MealSlot): Promise<void> {
+  await db.runAsync('UPDATE log_entry SET slot = ? WHERE id = ?', [slot, id]);
 }
 
 export async function deleteLogEntry(db: Database, id: string): Promise<void> {

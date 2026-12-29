@@ -1,3 +1,4 @@
+import { parseQuantity } from './quantity';
 import { fromLocalDate, addDays, toLocalDate, type LocalDate } from './dates';
 
 const LB_PER_KG = 2.2046226218;
@@ -24,4 +25,13 @@ export function formatDay(date: LocalDate, today: LocalDate = toLocalDate(new Da
 export function parseDecimal(text: string): number | null {
   const normalized = text.trim().replace(',', '.');
   return /^(\d+\.?\d*|\.\d+)$/.test(normalized) ? Number(normalized) : null;
+}
+
+/** Accepts decimals and fractions such as "1 1/2". Returns `null` unless the result is above 0. */
+export function parseAmount(text: string): number | null {
+  const decimal = parseDecimal(text);
+  if (decimal !== null) return decimal > 0 ? decimal : null;
+  const parsed = parseQuantity(text);
+  const isSingleNumber = parsed !== null && parsed.min === parsed.max && parsed.unit === null && parsed.rest === '';
+  return isSingleNumber && parsed.min > 0 ? parsed.min : null;
 }
