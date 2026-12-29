@@ -1,6 +1,6 @@
 import { parseQuantity } from './quantity';
 import { CONTAINERS, PIECE_WORDS } from './staples';
-import { toMetric, type StandardUnit } from './units';
+import { parseUnit, toMetric, type StandardUnit } from './units';
 
 /** Amounts for the whole line. Several can be known at once: "1 cup (240 g)" states both a volume and a weight. */
 type Amounts = {
@@ -34,7 +34,7 @@ const DESCRIPTORS = new Set(`
   finely roughly coarsely thinly thickly lightly firmly loosely freshly well very thick thin
   sifted unsifted soft
   boneless skinless skin-on bone-in organic free-range good quality good-quality best-quality homemade store-bought
-  low-sodium reduced-sodium low-salt unsalted salted ripe firm-ripe warm cold cool chilled room temperature toasted
+  low-sodium reduced-sodium low-salt unsalted salted ripe firm-ripe warm cold cool chilled room temperature toasted cooled
   leaf leave floret and of a an the some your favorite favourite optional bite-size bite-sized piece chunk one two beaten uncooked
 `.split(/\s+/).filter(Boolean));
 /** Dropped only when no food matches with them, because "ground beef" and "fresh basil" are not "beef" and "basil". */
@@ -46,9 +46,12 @@ function singular(word: string): string {
   return word.length > 3 && word.endsWith('s') && !/(?:ss|us)$/.test(word) ? word.slice(0, -1) : word;
 }
 
+/** These hardly change broth, but "fat free" would find mayonnaise. For soy sauce or milk they do matter. */
+const BROTH_QUALIFIER = /\b(?:fat[- ]free|non-?fat|(?:low|lower|reduced|less)[- ]sodium)\b(?=.*\b(?:broth|stock)\b)/g;
+
 /** The words that say which food is meant, in their original order. */
 export function foodWords(text: string): string[] {
-  const plain = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f®™]/g, '').replace(/[’']/g, '');
+  const plain = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f®™]/g, '').replace(/[’']/g, '').replace(BROTH_QUALIFIER, ' ');
   return (plain.match(/\d+%|[a-z]+(?:-[a-z]+)*/g) ?? []).flatMap((word) =>
     DESCRIPTORS.has(word) ? [] : word.split('-').map(singular).filter((part) => !DESCRIPTORS.has(part)));
 }
@@ -125,6 +128,26 @@ function takeNotes(line: string): { text: string; notes: string[] } {
   return { text: text.replace(/[()]/g, ' ').replace(/\s+/g, ' ').replace(/ ,/g, ',').trim(), notes };
 }
 
+const QUALIFIERS = new Set([...WEAK_DESCRIPTORS, 'fat', 'free', 'nonfat', 'low', 'reduced', 'sodium']);
+
+function namesFood(text: string): boolean {
+  return foodWords(text).some((word) => !QUALIFIERS.has(word) && !PIECE_WORDS.has(word) && parseUnit(word) === null);
+}
+
+/** Some sites put the food itself in brackets, as in "2 tsp fresh (chopped rosemary)". */
+function takeNameFromNotes({ text, notes }: { text: string; notes: string[] }): { text: string; notes: string[] } {
+  if (namesFood(text)) return { text, notes };
+  const index = notes.findIndex(namesFood);
+  if (index === -1) return { text, notes };
+  return { text: `${text} ${notes[index].trim()}`, notes: notes.filter((_, other) => other !== index) };
+}
+
+/** "Ground beef (93% lean)" is a different food from ground beef. */
+function addLeanness({ text, notes }: { text: string; notes: string[] }): string {
+  const lean = notes.map((note) => /^\s*(\d+%)\s*lean\b/i.exec(note)?.[1]).find(Boolean);
+  return lean ? text.replace(/^[^,]*/, (name) => `${name.trim()} ${lean} lean`) : text;
+}
+
 /** Returns the pieces named in the text, and the text without words that only count ("cloves" in "cloves garlic"). */
 function takePieces(text: string): { pieces: string[]; rest: string } {
   const pieces: string[] = [];
@@ -154,6 +177,9 @@ function normalizeLine(line: string): string {
     .replace(/^(\d+)\s*[x×]\s*(?=\d)/i, '$1 ')
     .replace(/\bpkgs?\b\.?|\bpkts?\b\.?/i, 'package')
     .replace(/^half (?:an?\s+)?/i, '1/2 ')
+    // "6-ounce package" is one package, not six.
+    .replace(new RegExp(String.raw`^([\d${FRACTION_CHARS}/ .]+)-([a-z]+)\b`, 'i'), (match, quantity: string, unit: string) =>
+      (parseUnit(unit) ? `${quantity} ${unit}` : match))
     .replace(/^(an?|one)\s+(?=[a-z])/i, '1 ')
     .replace(/^([\d½ /]+?)\s*doz(?:en)?\b\.?/i, (match, dozens: string) => {
       const parsed = parseQuantity(dozens);
@@ -190,8 +216,9 @@ function readMeasured(quantity: number, unit: StandardUnit, after: string, notes
   if (alternative?.unit) {
     const { quantity: same, unit: kind } = toMetric(alternative.max, alternative.unit);
     amounts[kind === 'g' ? 'grams' : 'ml'] ??= same;
-    rest = alternative.rest;
   }
+  // "24 oz or 4 pieces of salmon" gives the same amount twice.
+  if (alternative) rest = alternative.rest;
   for (const note of notes) {
     if (/\beach\b/i.test(note)) continue;
     const stated = statedAmounts(note);
@@ -227,9 +254,11 @@ function readCounted(count: number, rest: string, notes: string[], isNoteFirst: 
 export function parseIngredient(line: string): ParsedIngredient {
   const normalized = normalizeLine(line);
   const isNoteFirst = new RegExp(String.raw`^[\d${FRACTION_CHARS}/ .-]+(?:(?:small|medium|large)\s*)?\(`, 'i').test(normalized);
-  const { text, notes } = takeNotes(normalized);
+  const named = takeNameFromNotes(takeNotes(normalized));
+  const { notes } = named;
+  const text = addLeanness(named);
 
-  const pinch = /^(\S*?)\s*(?:(?:small|large|big|generous|good)\s+)?(pinch|dash|drizzle|splash)(?:es)?\b(?:\s+of\b)?/i.exec(text);
+  const pinch = /^(\S*?)\s*(?:(?:tiny|small|large|big|generous|good)\s+)?(pinch|dash|drizzle|splash)(?:es)?\b(?:\s+of\b)?/i.exec(text);
   if (pinch) {
     const teaspoons = TEASPOONS_PER_WORD[pinch[2].toLowerCase()] * (parseQuantity(pinch[1])?.max ?? 1);
     return { ...NO_AMOUNTS, ml: toMetric(teaspoons, 'tsp').quantity, pieces: [], ...describeFood(text.slice(pinch[0].length)) };

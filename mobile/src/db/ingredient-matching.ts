@@ -50,7 +50,7 @@ export async function matchIngredient(databases: FoodDatabases, line: string): P
   const remembered = await rememberedFood(databases, parsed);
   if (remembered) return complete('yours', remembered);
   const known = staple && (await getFood(databases.usda, staple.foodId));
-  if (known) return complete('known', known);
+  if (known) return complete(staple.isApproximate ? 'guess' : 'known', known);
   // Without an amount, a food would add nothing, so a doubtful one is not worth asking about.
   if (!hasAmount(parsed)) return { source: 'skipped', food: null, amount: null };
   // A single word such as "Vietnamese" matches unrelated foods, so it is tried last.
