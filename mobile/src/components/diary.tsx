@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { MEAL_LABELS, MEAL_SLOTS } from '@/db/diary';
-import { addDays, toLocalDate } from '@/domain/dates';
+import { addDays, toLocalDate, type LocalDate } from '@/domain/dates';
 import { formatAmount, formatDay } from '@/domain/format';
 import type { Nutrients } from '@/domain/nutrients';
 import type { DailyTarget } from '@/domain/targets';
@@ -9,24 +9,29 @@ import { useDiarySelection } from '@/providers/diary-selection-provider';
 import { spacing, useColors } from '@/theme';
 import { Button, Choices, Row, Text } from './ui';
 
-export function DayPicker() {
-  const { selection, select } = useDiarySelection();
+export function DayStepper({ date, onChange, min }: { date: LocalDate; onChange: (date: LocalDate) => void; min?: LocalDate }) {
   const today = toLocalDate(new Date());
   return (
     <Row>
       <Button label="‹" accessibilityLabel="Previous day" variant="secondary"
-        onPress={() => select({ date: addDays(selection.date, -1) })} />
-      <Text variant="heading" style={styles.day}>{formatDay(selection.date, today)}</Text>
-      {selection.date === today ? null : (
-        <Button label="Today" variant="plain" onPress={() => select({ date: today })} />
+        disabled={min !== undefined && date <= min}
+        onPress={() => onChange(addDays(date, -1))} />
+      <Text variant="heading" style={styles.day}>{formatDay(date, today)}</Text>
+      {date === today ? null : (
+        <Button label="Today" variant="plain" onPress={() => onChange(today)} />
       )}
       <Button label="›" accessibilityLabel="Next day" variant="secondary"
-        onPress={() => select({ date: addDays(selection.date, 1) })} />
+        onPress={() => onChange(addDays(date, 1))} />
     </Row>
   );
 }
 
-const SLOT_OPTIONS = MEAL_SLOTS.map((value) => ({ value, label: MEAL_LABELS[value] }));
+export function DayPicker() {
+  const { selection, select } = useDiarySelection();
+  return <DayStepper date={selection.date} onChange={(date) => select({ date })} />;
+}
+
+export const SLOT_OPTIONS = MEAL_SLOTS.map((value) => ({ value, label: MEAL_LABELS[value] }));
 
 export function SlotPicker() {
   const { selection, select } = useDiarySelection();

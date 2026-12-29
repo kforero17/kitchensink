@@ -14,9 +14,9 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Label>Log</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'plus.circle', selected: 'plus.circle.fill' }} />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="recipes">
-        <NativeTabs.Trigger.Label>Recipes</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'book', selected: 'book.fill' }} />
+      <NativeTabs.Trigger name="plan">
+        <NativeTabs.Trigger.Label>Plan</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'calendar', selected: 'calendar' }} />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="kitchen">
         <NativeTabs.Trigger.Label>Kitchen</NativeTabs.Trigger.Label>

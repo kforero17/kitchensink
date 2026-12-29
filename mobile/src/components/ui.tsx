@@ -101,6 +101,36 @@ export function ListRow({ title, detail, value, onPress }: {
   );
 }
 
+/** A row that can be checked off, and opened for details. */
+export function CheckRow({ title, detail, value, isChecked = false, disabled = false, onCheck, onPress }: {
+  title: string;
+  detail?: string;
+  value?: string;
+  isChecked?: boolean;
+  disabled?: boolean;
+  onCheck: () => void;
+  onPress: () => void;
+}) {
+  const colors = useColors();
+  return (
+    <View style={styles.checkRow}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={title}
+        accessibilityState={{ checked: isChecked, disabled }}
+        disabled={disabled}
+        onPress={onCheck}
+        style={styles.checkTarget}
+      >
+        <View style={[styles.checkCircle, { borderColor: colors.accent, backgroundColor: isChecked ? colors.accent : 'transparent' }]}>
+          {isChecked ? <Text variant="caption" color="onAccent">✓</Text> : null}
+        </View>
+      </Pressable>
+      <View style={styles.fill}><ListRow title={title} detail={detail} value={value} onPress={onPress} /></View>
+    </View>
+  );
+}
+
 export function Field({ label, suffix, inRow = false, ...props }: Omit<TextInputProps, 'style'> & {
   label: string;
   suffix?: string;
@@ -183,6 +213,9 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth,
   },
+  checkRow: { flexDirection: 'row', alignItems: 'center' },
+  checkTarget: { width: MIN_TOUCH, height: MIN_TOUCH, justifyContent: 'center' },
+  checkCircle: { width: 26, height: 26, borderRadius: radius.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   field: { gap: spacing.xs },
   inputBox: {
     minHeight: MIN_TOUCH, borderRadius: radius.sm, paddingHorizontal: spacing.md, flexDirection: 'row',

@@ -38,7 +38,7 @@ function RecipeDetails({ recipe }: { recipe: Recipe }) {
   ].filter(Boolean).join(' · ');
 
   const edit = () => router.push({ pathname: '/recipe-edit', params: { id: recipe.id } });
-  const confirmDelete = () => Alert.alert('Delete this recipe?', 'Meals you have already logged stay in your diary.', [
+  const confirmDelete = () => Alert.alert('Delete this recipe?', 'It is also removed from your plan. Meals you have already logged stay in your diary.', [
     { text: 'Cancel', style: 'cancel' },
     {
       text: 'Delete', style: 'destructive',
@@ -66,6 +66,10 @@ function RecipeDetails({ recipe }: { recipe: Recipe }) {
       ) : null}
       <NutritionCard recipe={recipe} />
       <LogCard recipe={recipe} />
+      {recipe.servings === null ? null : (
+        <Button label="Plan this recipe" variant="secondary"
+          onPress={() => router.push({ pathname: '/plan-entry', params: { recipeId: recipe.id } })} />
+      )}
       <Card>
         <Text variant="heading">Ingredients</Text>
         {recipe.ingredients.map((ingredient, position) => (

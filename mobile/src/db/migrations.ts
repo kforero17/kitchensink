@@ -107,6 +107,33 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX inventory_event_lot ON inventory_event (lot_id, change_id);
   `,
+  `
+  -- servings is how much will be cooked, not how much will be eaten.
+  CREATE TABLE plan_entry (
+    id TEXT PRIMARY KEY,
+    local_date TEXT NOT NULL,
+    slot TEXT NOT NULL CHECK (slot IN ('breakfast', 'lunch', 'dinner', 'snack')),
+    recipe_id TEXT NOT NULL REFERENCES recipe (id) ON DELETE CASCADE,
+    servings REAL NOT NULL CHECK (servings > 0)
+  );
+  CREATE INDEX plan_entry_date ON plan_entry (local_date);
+
+  -- Only what was added by hand. The rest of the list is worked out from the plan and the pantry.
+  -- change_id is the purchase, so undoing it puts the item back. done_on is for things that are not kept in the pantry.
+  CREATE TABLE grocery_item (
+    id TEXT PRIMARY KEY,
+    text TEXT NOT NULL,
+    change_id INTEGER REFERENCES inventory_change (id) ON DELETE SET NULL,
+    done_on TEXT
+  );
+
+  -- Planned ingredients not to buy: up to this amount and date, or always when through_date is NULL.
+  CREATE TABLE grocery_skip (
+    item_key TEXT PRIMARY KEY,
+    amount REAL NOT NULL,
+    through_date TEXT
+  );
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

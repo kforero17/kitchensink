@@ -1,0 +1,81 @@
+import { randomUUID } from 'expo-crypto';
+import * as Haptics from 'expo-haptics';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+
+import { DayStepper, SLOT_OPTIONS } from '@/components/diary';
+import { RecipeLibrary } from '@/components/recipe-library';
+import { Button, Card, Choices, Field, Notice, Screen, Text } from '@/components/ui';
+import { useAction } from '@/components/use-action';
+import type { MealSlot } from '@/db/diary';
+import { deletePlanEntry, getPlanEntry, savePlanEntry, type PlanEntry } from '@/db/plan';
+import { getRecipe } from '@/db/recipes';
+import { toLocalDate, type LocalDate } from '@/domain/dates';
+import { formatQuantity, parseAmount } from '@/domain/format';
+import type { Recipe } from '@/domain/recipe-nutrition';
+import { useData, useQuery } from '@/providers/data-provider';
+
+export default function PlanEntryScreen() {
+  const { id, recipeId, date } = useLocalSearchParams<{ id?: string; recipeId?: string; date?: LocalDate }>();
+  const [chosenId, setChosenId] = useState(recipeId);
+  const { data, error } = useQuery(useCallback(async (databases) => {
+    const entry = id ? await getPlanEntry(databases, id) : null;
+    return { entry, recipe: entry?.recipe ?? (chosenId ? await getRecipe(databases, chosenId) : null) };
+  }, [id, chosenId]));
+
+  if (error) return <Screen><Notice>{`Couldn’t load this meal: ${error}`}</Notice></Screen>;
+  if (!id && !chosenId) return <Screen><RecipeLibrary onChoose={(recipe) => setChosenId(recipe.id)} /></Screen>;
+  if (!data) return <Screen>{null}</Screen>;
+  if (data.recipe) return <PlanForm key={data.recipe.id} recipe={data.recipe} entry={data.entry} date={date} />;
+  // Between choosing a recipe and loading it, the last result has none.
+  return <Screen>{id ? <Notice>This meal is no longer planned.</Notice> : null}</Screen>;
+}
+
+function PlanForm({ recipe, entry, date: initialDate }: { recipe: Recipe; entry: PlanEntry | null; date?: LocalDate }) {
+  const { write } = useData();
+  const { isBusy, error, run } = useAction();
+  const today = toLocalDate(new Date());
+  const [date, setDate] = useState(entry?.date ?? initialDate ?? today);
+  const [slot, setSlot] = useState<MealSlot>(entry?.slot ?? 'dinner');
+  const [amount, setAmount] = useState(formatQuantity(entry?.servings ?? recipe.servings ?? 1));
+  const servings = parseAmount(amount);
+
+  const save = () => run(async () => {
+    if (servings === null) return;
+    await write((db) => savePlanEntry(db, { id: entry?.id ?? randomUUID(), date, slot, servings, recipeId: recipe.id }));
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    router.back();
+  });
+  const remove = (id: string) => run(async () => {
+    await write((db) => deletePlanEntry(db, id));
+    router.back();
+  });
+
+  return (
+    <Screen>
+      <Text variant="title">{recipe.title}</Text>
+      {recipe.servings === null ? (
+        <Card>
+          <Notice>This recipe doesn’t say how many servings it makes, so its groceries can’t be measured.</Notice>
+          <Button label="Set servings" variant="secondary"
+            onPress={() => router.push({ pathname: '/recipe-edit', params: { id: recipe.id } })} />
+        </Card>
+      ) : null}
+      <Card>
+        <DayStepper date={date} onChange={setDate} min={today} />
+        <Choices label="Meal" options={SLOT_OPTIONS} value={slot} onChange={setSlot} />
+        <Field label="Servings to make" value={amount} onChangeText={setAmount} keyboardType="numbers-and-punctuation"
+          selectTextOnFocus returnKeyType="done" />
+      </Card>
+      {error ? <Notice>{error}</Notice> : null}
+      <Button label={entry ? 'Save' : 'Add to plan'} disabled={isBusy || servings === null} onPress={save} />
+      {entry ? (
+        <>
+          <Button label="Open recipe" variant="secondary"
+            onPress={() => router.push({ pathname: '/recipe', params: { id: recipe.id } })} />
+          <Button label="Remove from plan" variant="danger" disabled={isBusy} onPress={() => remove(entry.id)} />
+        </>
+      ) : null}
+    </Screen>
+  );
+}
