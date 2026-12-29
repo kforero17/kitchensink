@@ -54,7 +54,8 @@ function BackupCard() {
 
   const restore = () => run(async () => {
     setMessage(null);
-    if (await write(pickAndRestoreBackup)) setMessage('Backup restored.');
+    const restoredDates = await write(pickAndRestoreBackup, { getDiaryDates: (dates) => dates ?? [] });
+    if (restoredDates) setMessage('Backup restored.');
   });
   const confirmRestore = () => Alert.alert(
     'Replace everything?',

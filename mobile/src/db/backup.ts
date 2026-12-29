@@ -1,3 +1,5 @@
+import type { LocalDate } from '@/domain/dates';
+
 import type { Database, SqlValue } from './database';
 import { SCHEMA_VERSION } from './migrations';
 
@@ -39,9 +41,18 @@ function parseBackup(json: string): Backup {
   return value as Backup;
 }
 
-/** Replaces everything. The transaction leaves current data intact if any row is invalid. */
-export async function restoreBackup(db: Database, json: string): Promise<void> {
+async function listDiaryDates(db: Database): Promise<LocalDate[]> {
+  const rows = await db.getAllAsync<{ local_date: LocalDate }>('SELECT DISTINCT local_date FROM log_entry', []);
+  return rows.map((row) => row.local_date);
+}
+
+/**
+ * Replaces everything. The transaction leaves current data intact if any row is invalid.
+ * Returns the diary days from before and after, since either may no longer match Apple Health.
+ */
+export async function restoreBackup(db: Database, json: string): Promise<LocalDate[]> {
   const backup = parseBackup(json);
+  const datesBefore = await listDiaryDates(db);
   await db.withTransactionAsync(async () => {
     for (const table of [...TABLES].reverse()) await db.execAsync(`DELETE FROM ${table}`);
     for (const table of TABLES) {
@@ -56,4 +67,5 @@ export async function restoreBackup(db: Database, json: string): Promise<void> {
       }
     }
   });
+  return [...new Set([...datesBefore, ...(await listDiaryDates(db))])].sort();
 }

@@ -111,6 +111,14 @@ describe('backup', () => {
     expect((await findFoodByBarcode(fresh, '012345678905'))?.id).toBe(yogurt.id);
   });
 
+  it('reports the days it removed as well as the days it brought back', async () => {
+    await log('2026-12-27');
+    const json = await createBackup(db);
+    await db.execAsync('DELETE FROM log_entry');
+    await log('2026-12-28');
+    expect(await restoreBackup(db, json)).toEqual(['2026-12-27', '2026-12-28']);
+  });
+
   it('keeps current data when the file is not usable', async () => {
     await log();
     await expect(restoreBackup(db, 'not json')).rejects.toThrow('not a backup');

@@ -7,11 +7,18 @@ import { importWeights, syncDayToHealth } from '@/services/health';
 import { toMessage } from '@/services/errors';
 import { openDatabases, type Databases } from './open-databases';
 
+type WriteOptions<T> = {
+  /** The diary day this write changes. */
+  diaryDate?: LocalDate;
+  /** For writes that only know which diary days changed once they finish. */
+  getDiaryDates?: (result: T) => LocalDate[];
+};
+
 type DataContextValue = Databases & {
   /** Changes after every write, so queries know to reload. */
   revision: number;
   /** Runs writes one at a time, since they share one SQLite connection. */
-  write: <T>(task: (db: Database) => Promise<T>, options?: { diaryDate?: LocalDate }) => Promise<T>;
+  write: <T>(task: (db: Database) => Promise<T>, options?: WriteOptions<T>) => Promise<T>;
   healthError: string | null;
 };
 
@@ -64,7 +71,10 @@ function OpenDataProvider({ databases, children }: { databases: Databases; child
     queue.current = result.catch(() => undefined);
     return result.then((value) => {
       setRevision((current) => current + 1);
-      if (options?.diaryDate) reportHealth(syncDayToHealth(db, options.diaryDate));
+      const dates = options?.diaryDate ? [options.diaryDate] : (options?.getDiaryDates?.(value) ?? []);
+      if (dates.length > 0) {
+        reportHealth(Promise.all(dates.map((date) => syncDayToHealth(db, date))).then(() => undefined));
+      }
       return value;
     });
   }, [db, reportHealth]);
