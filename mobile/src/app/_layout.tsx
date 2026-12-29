@@ -49,6 +49,10 @@ export default function RootLayout() {
             <Stack.Screen name="quick-add" options={{ title: 'Quick add' }} />
             <Stack.Screen name="scan" options={{ title: 'Scan barcode' }} />
             <Stack.Screen name="entry" options={{ title: 'Edit entry' }} />
+            <Stack.Screen name="recipe" options={{ title: 'Recipe' }} />
+            <Stack.Screen name="recipe-import" options={{ title: 'Add from link' }} />
+            <Stack.Screen name="recipe-edit" options={{ title: 'Recipe' }} />
+            <Stack.Screen name="recipe-ingredient" options={{ title: 'Ingredient' }} />
             <Stack.Screen name="targets" options={{ title: 'Daily targets' }} />
             <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           </Stack>

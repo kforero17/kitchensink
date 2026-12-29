@@ -4,7 +4,10 @@ import type { Database, SqlValue } from './database';
 import { SCHEMA_VERSION } from './migrations';
 
 /** Parents come before children so that restoring satisfies foreign keys. */
-const TABLES = ['food', 'food_barcode', 'log_entry', 'nutrition_target', 'weight_entry', 'setting'] as const;
+const TABLES = [
+  'food', 'food_barcode', 'log_entry', 'nutrition_target', 'weight_entry', 'setting',
+  'recipe', 'recipe_ingredient', 'ingredient_mapping',
+] as const;
 const BACKUP_FORMAT = 'kitchen-backup';
 
 type Row = Record<string, SqlValue>;

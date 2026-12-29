@@ -66,6 +66,14 @@ export async function getFood(db: Database, id: string): Promise<Food | null> {
   return row ? foodFromRow(row) : null;
 }
 
+export async function listFoodsById(db: Database, ids: readonly string[]): Promise<Food[]> {
+  if (ids.length === 0) return [];
+  const rows = await db.getAllAsync<FoodRow>(
+    `SELECT ${FOOD_COLUMNS} FROM food f WHERE f.id IN (${ids.map(() => '?').join(', ')})`, [...ids],
+  );
+  return rows.map(foodFromRow);
+}
+
 export async function findFoodByBarcode(db: Database, barcode: string): Promise<Food | null> {
   const row = await db.getFirstAsync<FoodRow>(
     `SELECT ${FOOD_COLUMNS} FROM food_barcode b JOIN food f ON f.id = b.food_id WHERE b.barcode = ?`,
