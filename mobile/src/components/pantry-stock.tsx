@@ -27,7 +27,7 @@ function LotList({ title, lots, today, showsLocation = false }: {
       <Text variant="heading">{title}</Text>
       {lots.map((lot) => (
         <ListRow key={lot.id} title={lot.name} value={formatStock(lot.stock, lot.unit)}
-          detail={[formatExpiry(lot.expiresOn, today), showsLocation ? LOCATION_LABELS[lot.location] : null].filter(Boolean).join(' · ')}
+          detail={[lot.isLeftover ? 'Leftovers' : null, formatExpiry(lot.expiresOn, today), showsLocation ? LOCATION_LABELS[lot.location] : null].filter(Boolean).join(' · ')}
           onPress={() => router.push({ pathname: '/pantry-item', params: { id: lot.id } })} />
       ))}
     </Card>

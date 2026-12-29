@@ -34,13 +34,14 @@ function entryFromRow(row: LogRow): LogEntry {
   };
 }
 
-export async function insertLogEntry(db: Database, entry: LogEntry): Promise<void> {
+/** `changeId` is the pantry change that this entry is undone with. */
+export async function insertLogEntry(db: Database, entry: LogEntry, changeId: number | null = null): Promise<void> {
   await db.runAsync(
-    `INSERT INTO log_entry (id, local_date, slot, food_id, name, quantity, unit, nutrients, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO log_entry (id, local_date, slot, food_id, name, quantity, unit, nutrients, created_at, change_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       entry.id, entry.localDate, entry.slot, entry.foodId, entry.name, entry.quantity, entry.unit,
-      JSON.stringify(entry.nutrients), new Date().toISOString(),
+      JSON.stringify(entry.nutrients), new Date().toISOString(), changeId,
     ],
   );
 }

@@ -38,7 +38,8 @@ async function listSkips(db: Database): Promise<GrocerySkip[]> {
 /** What the plan needs from today on, compared with the pantry, and what was added by hand. */
 export async function loadGroceries(databases: FoodDatabases, today: LocalDate): Promise<GroceryList> {
   const { db } = databases;
-  const needs = planNeeds(await listPlan(databases, today));
+  const planned = await listPlan(databases, today);
+  const needs = planNeeds(planned.filter((entry) => entry.cookedChangeId === null));
   const rows = await db.getAllAsync<ItemRow>(
     'SELECT id, text, done_on FROM grocery_item WHERE change_id IS NULL AND (done_on IS NULL OR done_on = ?) ORDER BY rowid', [today],
   );

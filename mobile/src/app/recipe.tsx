@@ -18,15 +18,15 @@ import { useDiarySelection } from '@/providers/diary-selection-provider';
 import { radius, spacing } from '@/theme';
 
 export default function RecipeScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, planEntryId } = useLocalSearchParams<{ id: string; planEntryId?: string }>();
   const { data, error } = useQuery(useCallback(async (databases) => ({ recipe: await getRecipe(databases, id) }), [id]));
   if (error) return <Screen><Notice>{`Couldn’t load this recipe: ${error}`}</Notice></Screen>;
   if (!data) return <Screen>{null}</Screen>;
   if (!data.recipe) return <Screen><Notice>This recipe no longer exists.</Notice></Screen>;
-  return <RecipeDetails recipe={data.recipe} />;
+  return <RecipeDetails recipe={data.recipe} planEntryId={planEntryId} />;
 }
 
-function RecipeDetails({ recipe }: { recipe: Recipe }) {
+function RecipeDetails({ recipe, planEntryId }: { recipe: Recipe; planEntryId?: string }) {
   const { write } = useData();
   const { isBusy, error, run } = useAction();
   const { sourceUrl, imageUrl } = recipe;
@@ -64,6 +64,10 @@ function RecipeDetails({ recipe }: { recipe: Recipe }) {
           <Button label="Set servings" variant="secondary" onPress={edit} />
         </Card>
       ) : null}
+      {recipe.servings === null ? null : (
+        <Button label="I cooked this"
+          onPress={() => router.push({ pathname: '/cook', params: planEntryId ? { planEntryId } : { recipeId: recipe.id } })} />
+      )}
       <NutritionCard recipe={recipe} />
       <LogCard recipe={recipe} />
       {recipe.servings === null ? null : (

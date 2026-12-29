@@ -5,10 +5,10 @@ import { SCHEMA_VERSION } from './migrations';
 
 /** Parents come before children so that restoring satisfies foreign keys. */
 const TABLES = [
-  'food', 'food_barcode', 'log_entry', 'nutrition_target', 'weight_entry', 'setting',
+  'food', 'food_barcode', 'nutrition_target', 'weight_entry', 'setting',
   'recipe', 'recipe_ingredient', 'ingredient_mapping',
   'inventory_lot', 'inventory_change', 'inventory_event',
-  'plan_entry', 'grocery_item', 'grocery_skip',
+  'log_entry', 'plan_entry', 'grocery_item', 'grocery_skip',
 ] as const;
 const BACKUP_FORMAT = 'kitchen-backup';
 

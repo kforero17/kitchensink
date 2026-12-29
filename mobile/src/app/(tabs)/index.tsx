@@ -6,6 +6,7 @@ import { DayPicker, MacroBars } from '@/components/diary';
 import { Button, Card, ListRow, Notice, Row, Screen, Text } from '@/components/ui';
 import { useAction } from '@/components/use-action';
 import { copyMeal, getTarget, listDay, MEAL_LABELS, MEAL_SLOTS, type LogEntry, type MealSlot } from '@/db/diary';
+import { listPlan, type PlanEntry } from '@/db/plan';
 import { addDays } from '@/domain/dates';
 import { formatAmount, formatQuantity } from '@/domain/format';
 import { sumNutrients, type Nutrients } from '@/domain/nutrients';
@@ -18,11 +19,12 @@ export default function TodayScreen() {
   const { selection, select } = useDiarySelection();
   const { date } = selection;
   const copy = useAction();
-  const { data, error } = useQuery(useCallback(async ({ db }) => ({
+  const { data, error } = useQuery(useCallback(async ({ db, usda }) => ({
     date,
     entries: await listDay(db, date),
     previous: await listDay(db, addDays(date, -1)),
     target: await getTarget(db, date),
+    planned: (await listPlan({ db, usda }, date, date)).filter((entry) => entry.cookedChangeId === null),
   }), [date]));
 
   const addTo = (slot: MealSlot) => {
@@ -48,6 +50,7 @@ export default function TodayScreen() {
               key={slot}
               slot={slot}
               entries={data.entries.filter((entry) => entry.slot === slot)}
+              planned={data.planned.filter((entry) => entry.slot === slot)}
               onAdd={() => addTo(slot)}
               onCopy={data.previous.some((entry) => entry.slot === slot) ? () => copyPrevious(slot) : undefined}
               isCopying={copy.isBusy}
@@ -85,9 +88,10 @@ function Summary({ entries, target }: { entries: LogEntry[]; target: DailyTarget
   );
 }
 
-function MealCard({ slot, entries, onAdd, onCopy, isCopying }: {
+function MealCard({ slot, entries, planned, onAdd, onCopy, isCopying }: {
   slot: MealSlot;
   entries: LogEntry[];
+  planned: PlanEntry[];
   onAdd: () => void;
   onCopy?: () => void;
   isCopying: boolean;
@@ -108,6 +112,10 @@ function MealCard({ slot, entries, onAdd, onCopy, isCopying }: {
           value={formatAmount(entry.nutrients.kcal)}
           onPress={() => router.push({ pathname: '/entry', params: { id: entry.id } })}
         />
+      ))}
+      {planned.map(({ id, recipe }) => (
+        <ListRow key={id} title={recipe.title} detail="Planned"
+          onPress={() => router.push({ pathname: '/recipe', params: { id: recipe.id, planEntryId: id } })} />
       ))}
       <Row>
         <Button label="Add" accessibilityLabel={`Add to ${label}`} variant="secondary" grow onPress={onAdd} />
