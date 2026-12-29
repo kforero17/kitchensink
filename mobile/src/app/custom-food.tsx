@@ -11,7 +11,7 @@ import { useData, useQuery } from '@/providers/data-provider';
 
 const BASIS_OPTIONS = [{ value: 'g', label: 'Grams' }, { value: 'ml', label: 'Milliliters' }] as const;
 
-type Params = { id?: string; barcode?: string; name?: string; brand?: string };
+type Params = { id?: string; barcode?: string; name?: string; brand?: string; target?: 'pantry' };
 
 export default function CustomFoodScreen() {
   const { id } = useLocalSearchParams<Params>();
@@ -39,8 +39,9 @@ function CustomFoodForm({ original }: { original: Food | null }) {
       await saveFood(db, result.food, barcode);
       if (original && !isCustom) await archiveFood(db, original.id);
     }));
-    router.dismissTo('/log');
-    router.push({ pathname: '/food', params: { id: result.food.id } });
+    const isForPantry = params.target === 'pantry';
+    router.dismissTo(isForPantry ? '/kitchen' : '/log');
+    router.push({ pathname: isForPantry ? '/pantry-add' : '/food', params: { id: result.food.id } });
   });
 
   return (

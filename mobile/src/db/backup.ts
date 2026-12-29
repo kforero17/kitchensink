@@ -7,6 +7,7 @@ import { SCHEMA_VERSION } from './migrations';
 const TABLES = [
   'food', 'food_barcode', 'log_entry', 'nutrition_target', 'weight_entry', 'setting',
   'recipe', 'recipe_ingredient', 'ingredient_mapping',
+  'inventory_lot', 'inventory_change', 'inventory_event',
 ] as const;
 const BACKUP_FORMAT = 'kitchen-backup';
 

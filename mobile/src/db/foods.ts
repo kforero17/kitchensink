@@ -128,3 +128,12 @@ export async function searchUsdaFoods(usda: Database, query: string, limit = 40)
     .slice(0, limit)
     .map(({ food }) => food);
 }
+
+/** Your foods first, then bundled USDA foods. Empty text lists recent foods. */
+export async function searchAllFoods({ db, usda }: { db: Database; usda: Database }, query: string): Promise<Food[]> {
+  if (!query) return listRecentFoods(db);
+  const saved = await searchSavedFoods(db, query);
+  const savedIds = new Set(saved.map((food) => food.id));
+  const bundled = await searchUsdaFoods(usda, query);
+  return [...saved, ...bundled.filter((food) => !savedIds.has(food.id))];
+}
