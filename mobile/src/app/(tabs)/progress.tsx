@@ -53,7 +53,7 @@ export default function ProgressScreen() {
         <Text variant="heading">Weight, last {WEIGHT_DAYS} days</Text>
         {data && data.weights.length > 1 ? <WeightLine weights={data.weights} /> : null}
         <Row style={{ alignItems: 'flex-end' }}>
-          <Field label="Today’s weight" suffix="lb" value={pounds} onChangeText={setPounds} keyboardType="decimal-pad" />
+          <Field inRow label="Today’s weight" suffix="lb" value={pounds} onChangeText={setPounds} keyboardType="decimal-pad" />
           <Button label="Save" accessibilityLabel="Save weight" disabled={isBusy || !pounds} onPress={save} />
         </Row>
         {saveError ? <Notice>{saveError}</Notice> : null}

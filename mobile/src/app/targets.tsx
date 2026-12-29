@@ -95,13 +95,13 @@ function TargetsForm({ savedForm, savedTarget }: { savedForm: BodyForm; savedTar
         <Text variant="caption" color="textMuted">Formula to use</Text>
         <Choices label="Formula to use" options={SEX_OPTIONS} value={form.sex} onChange={(sex) => update({ sex })} />
         <Row>
-          <Field label="Age" value={form.age} keyboardType="number-pad" onChangeText={(age) => update({ age })} />
-          <Field label="Weight" suffix="lb" value={form.pounds} keyboardType="decimal-pad"
+          <Field inRow label="Age" value={form.age} keyboardType="number-pad" onChangeText={(age) => update({ age })} />
+          <Field inRow label="Weight" suffix="lb" value={form.pounds} keyboardType="decimal-pad"
             onChangeText={(pounds) => update({ pounds })} />
         </Row>
         <Row>
-          <Field label="Height" suffix="ft" value={form.feet} keyboardType="number-pad" onChangeText={(feet) => update({ feet })} />
-          <Field label="and" suffix="in" value={form.inches} keyboardType="decimal-pad"
+          <Field inRow label="Height" suffix="ft" value={form.feet} keyboardType="number-pad" onChangeText={(feet) => update({ feet })} />
+          <Field inRow label="Inches" suffix="in" value={form.inches} keyboardType="decimal-pad"
             onChangeText={(inches) => update({ inches })} />
         </Row>
         <Text variant="caption" color="textMuted">Activity</Text>

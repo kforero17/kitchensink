@@ -101,10 +101,15 @@ export function ListRow({ title, detail, value, onPress }: {
   );
 }
 
-export function Field({ label, suffix, ...props }: Omit<TextInputProps, 'style'> & { label: string; suffix?: string }) {
+export function Field({ label, suffix, inRow = false, ...props }: Omit<TextInputProps, 'style'> & {
+  label: string;
+  suffix?: string;
+  /** Shares the width of a `Row` with its neighbors. */
+  inRow?: boolean;
+}) {
   const colors = useColors();
   return (
-    <View style={styles.field}>
+    <View style={[styles.field, inRow && styles.fill]}>
       <Text variant="caption" color="textMuted">{label}</Text>
       <View style={[styles.inputBox, { backgroundColor: colors.field }]}>
         <TextInput
@@ -178,12 +183,12 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH, flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth,
   },
-  field: { flexGrow: 1, flexBasis: 0, minWidth: 100, gap: spacing.xs },
+  field: { gap: spacing.xs },
   inputBox: {
     minHeight: MIN_TOUCH, borderRadius: radius.sm, paddingHorizontal: spacing.md, flexDirection: 'row',
     alignItems: 'center', gap: spacing.xs,
   },
-  input: { flex: 1, fontSize: 17, paddingVertical: spacing.sm },
+  input: { flex: 1, minWidth: 0, fontSize: 17, paddingVertical: spacing.sm },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   choice: { minHeight: MIN_TOUCH, borderRadius: radius.pill, paddingHorizontal: spacing.lg, justifyContent: 'center' },
   notice: { borderRadius: radius.sm, padding: spacing.md },

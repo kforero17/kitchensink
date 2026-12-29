@@ -44,7 +44,7 @@ export default function QuickAddScreen() {
           onChangeText={(kcal) => setValues({ ...values, kcal })} />
         <Row>
           {MACROS.map(({ key, label }) => (
-            <Field key={key} label={label} suffix="g" value={values[key]} keyboardType="decimal-pad"
+            <Field inRow key={key} label={label} suffix="g" value={values[key]} keyboardType="decimal-pad"
               onChangeText={(value) => setValues({ ...values, [key]: value })} />
           ))}
         </Row>
