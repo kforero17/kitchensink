@@ -1,0 +1,70 @@
+import type { Database } from './database';
+
+/** Append only: a shipped migration must never change. */
+const MIGRATIONS: readonly string[] = [
+  `
+  CREATE TABLE food (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    brand TEXT,
+    source TEXT NOT NULL CHECK (source IN ('usda', 'openfoodfacts', 'custom')),
+    source_id TEXT,
+    basis TEXT NOT NULL CHECK (basis IN ('g', 'ml')),
+    density_g_per_ml REAL,
+    portions TEXT NOT NULL,
+    nutrients TEXT NOT NULL,
+    archived INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX food_source ON food (source, source_id) WHERE source_id IS NOT NULL;
+
+  CREATE TABLE food_barcode (
+    barcode TEXT PRIMARY KEY,
+    food_id TEXT NOT NULL REFERENCES food (id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE log_entry (
+    id TEXT PRIMARY KEY,
+    local_date TEXT NOT NULL,
+    slot TEXT NOT NULL CHECK (slot IN ('breakfast', 'lunch', 'dinner', 'snack')),
+    food_id TEXT REFERENCES food (id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    quantity REAL NOT NULL CHECK (quantity > 0),
+    unit TEXT,
+    nutrients TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX log_entry_date ON log_entry (local_date);
+  CREATE INDEX log_entry_food ON log_entry (food_id, created_at);
+
+  CREATE TABLE nutrition_target (
+    effective_from TEXT PRIMARY KEY,
+    kcal REAL NOT NULL, protein REAL NOT NULL, carbs REAL NOT NULL, fat REAL NOT NULL
+  );
+
+  CREATE TABLE weight_entry (
+    local_date TEXT PRIMARY KEY,
+    weight_kg REAL NOT NULL CHECK (weight_kg > 0),
+    source TEXT NOT NULL CHECK (source IN ('manual', 'health'))
+  );
+
+  CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  `,
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+export async function migrate(db: Database): Promise<void> {
+  await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
+  const current = row?.user_version ?? 0;
+  if (current > SCHEMA_VERSION) {
+    throw new Error(`Database version ${current} is newer than this app supports (${SCHEMA_VERSION}).`);
+  }
+  for (let version = current; version < SCHEMA_VERSION; version++) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATIONS[version]);
+      await db.execAsync(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
+}
