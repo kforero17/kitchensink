@@ -8,6 +8,8 @@ export type Staple = {
   pieces?: Readonly<Record<string, number>>;
   /** Share of a can's printed weight that is left after draining. */
   drained?: number;
+  /** The USDA database has no exact food, so this is the closest one and needs a check. */
+  isApproximate?: boolean;
 };
 
 const CANNED_BEAN = { cup: 170, pieces: { can: 425 }, drained: 0.6 };
@@ -40,7 +42,7 @@ export const STAPLES: readonly Staple[] = [
   { foodId: 'usda:170272', names: ['dark chocolate', 'bittersweet chocolate', 'dark chocolate chips'], cup: 170 },
   { foodId: 'usda:169599', names: ['gelatin', 'powdered gelatin', 'unflavored gelatin'], cup: 150, pieces: { packet: 7, package: 7, envelope: 7 } },
   { foodId: 'usda:169697', names: ['cornmeal', 'yellow cornmeal', 'polenta'], cup: 122 },
-  { foodId: 'usda:173904', names: ['oats', 'rolled oats', 'old-fashioned oats', 'quick oats', 'quick cooking oats', 'oatmeal', 'porridge oats'], cup: 85 },
+  { foodId: 'usda:173904', names: ['oats', 'rolled oats', 'old-fashioned oats', 'old-fashioned rolled oats', 'gluten-free rolled oats', 'quick oats', 'quick cooking oats', 'oatmeal', 'porridge oats'], cup: 85 },
   { foodId: 'usda:168586', names: ['coconut', 'shredded coconut', 'sweetened coconut', 'flaked coconut', 'sweetened shredded coconut'], cup: 93 },
   { foodId: 'usda:170170', names: ['desiccated coconut', 'unsweetened coconut', 'unsweetened shredded coconut'], cup: 85 },
 
@@ -49,6 +51,7 @@ export const STAPLES: readonly Staple[] = [
   { foodId: 'usda:169661', names: ['maple syrup', 'pure maple syrup'] },
   { foodId: 'usda:168837', names: ['corn syrup', 'light corn syrup'], cup: 341 },
   { foodId: 'usda:168820', names: ['molasses', 'treacle'] },
+  { foodId: 'usda:170277', names: ['agave', 'agave nectar', 'agave syrup'] },
   { foodId: 'usda:174266', names: ['peanut butter', 'creamy peanut butter', 'smooth peanut butter', 'natural peanut butter'], cup: 256 },
   { foodId: 'usda:170189', names: ['tahini'], cup: 240 },
 
@@ -63,6 +66,7 @@ export const STAPLES: readonly Staple[] = [
   { foodId: 'usda:2705399', names: ['evaporated milk'], cup: 252, pieces: { can: 354 } },
   { foodId: 'usda:171275', names: ['sweetened condensed milk', 'condensed milk'], cup: 306, pieces: { can: 397 } },
   { foodId: 'usda:170173', names: ['coconut milk', 'full-fat coconut milk', 'canned coconut milk'], cup: 226, pieces: { can: 400 } },
+  { foodId: 'usda:2705413', names: ['light coconut milk', 'lite coconut milk', 'reduced-fat coconut milk'], cup: 240, pieces: { can: 400 }, isApproximate: true },
   { foodId: 'usda:2705409', names: ['almond milk', 'unsweetened almond milk'], cup: 244 },
   { foodId: 'usda:173410', names: ['butter', 'stick butter'], cup: 227, pieces: { stick: 113.4, each: 14.2, knob: 15 } },
   { foodId: 'usda:172346', names: ['margarine', 'oleo', 'butter margarine'], cup: 227, pieces: { stick: 113.4 } },
@@ -114,13 +118,14 @@ export const STAPLES: readonly Staple[] = [
   { foodId: 'usda:171610', names: ['worcestershire sauce', 'worcestershire'] },
   { foodId: 'usda:326698', names: ['mustard', 'yellow mustard', 'prepared mustard', 'dijon mustard', 'dijon', 'whole grain mustard'] },
   { foodId: 'usda:168556', names: ['ketchup', 'catsup', 'tomato ketchup'], cup: 272 },
+  { foodId: 'usda:174523', names: ['BBQ sauce', 'barbecue sauce', 'barbeque sauce'], cup: 279 },
   { foodId: 'usda:746777', names: ['salsa'], cup: 259 },
   { foodId: 'usda:172442', names: ['miso', 'miso paste', 'white miso', 'white miso paste'] },
   { foodId: 'usda:172238', names: ['capers'] },
   { foodId: 'usda:169094', names: ['olives', 'black olives', 'ripe olives', 'kalamata olives'], cup: 135, pieces: { each: 4 } },
 
   // Seasonings
-  { foodId: 'usda:173468', names: ['salt', 'salt and pepper', 'salt and black pepper', 'kosher salt and black pepper', 'garlic salt', 'seasoned salt', 'onion salt', 'kosher salt', 'sea salt', 'table salt', 'fine sea salt', 'coarse salt'] },
+  { foodId: 'usda:173468', names: ['salt', 'salt and pepper', 'seasoning salt', 'coarse kosher salt', 'salt and black pepper', 'kosher salt and black pepper', 'garlic salt', 'seasoned salt', 'onion salt', 'kosher salt', 'sea salt', 'table salt', 'fine sea salt', 'coarse salt'] },
   { foodId: 'usda:170931', names: ['pepper', 'black pepper', 'ground pepper', 'ground black pepper', 'white pepper'] },
   { foodId: 'usda:171320', names: ['cinnamon', 'ground cinnamon'], pieces: { stick: 3 } },
   { foodId: 'usda:171315', names: ['allspice', 'ground allspice'] },
@@ -182,6 +187,7 @@ export const STAPLES: readonly Staple[] = [
   { foodId: 'usda:168577', names: ['green chiles', 'diced green chiles', 'canned green chiles', 'green chilies'], cup: 139, pieces: { can: 113 } },
   { foodId: 'usda:170457', names: ['tomato', 'fresh tomato', 'plum tomato', 'roma tomato', 'vine tomato'], cup: 180, pieces: { each: 123, small: 91, medium: 123, large: 182 } },
   { foodId: 'usda:170457', names: ['cherry tomato', 'grape tomato'], cup: 149, pieces: { each: 17, pint: 298 } },
+  { foodId: 'usda:168567', names: ['sun-dried tomatoes', 'sundried tomatoes'], cup: 54, pieces: { each: 2 } },
   { foodId: 'usda:333281', names: ['canned tomatoes', 'canned whole tomatoes', 'canned plum tomatoes', 'fire-roasted tomatoes', 'canned fire-roasted tomatoes', 'canned cherry tomatoes'], ...CANNED_TOMATO },
   { foodId: 'usda:2685581', names: ['crushed tomatoes', 'canned crushed tomatoes'], ...CANNED_TOMATO },
   { foodId: 'usda:170459', names: ['tomato paste'], cup: 262, pieces: { can: 170 } },
@@ -192,19 +198,22 @@ export const STAPLES: readonly Staple[] = [
   { foodId: 'usda:169251', names: ['mushroom', 'white mushroom', 'button mushroom', 'cremini mushroom', 'baby bella mushroom', 'chestnut mushroom'], cup: 70, pieces: { each: 18, can: 113 } },
   { foodId: 'usda:168462', names: ['spinach', 'fresh spinach', 'baby spinach', 'fresh baby spinach'], cup: 30, pieces: { bunch: 340, handful: 30, bag: 170 } },
   { foodId: 'usda:323505', names: ['kale', 'curly kale', 'collard greens', 'lacinato kale'], cup: 21, pieces: { bunch: 200, handful: 20 } },
-  { foodId: 'usda:169387', names: ['arugula', 'rocket'], cup: 20, pieces: { handful: 10 } },
+  { foodId: 'usda:169387', names: ['arugula', 'rocket', 'baby arugula'], cup: 20, pieces: { handful: 10 } },
   { foodId: 'usda:169975', names: ['cabbage', 'green cabbage', 'red cabbage', 'white cabbage'], cup: 89, pieces: { head: 908, each: 908, small: 714, large: 1248 } },
   { foodId: 'usda:2346389', names: ['romaine', 'romaine lettuce', 'lettuce', 'iceberg lettuce'], cup: 47, pieces: { head: 626, heart: 100 } },
   { foodId: 'usda:747447', names: ['broccoli', 'broccoli floret'], cup: 91, pieces: { head: 400, each: 400, crown: 225 } },
   { foodId: 'usda:2685573', names: ['cauliflower', 'cauliflower floret'], cup: 107, pieces: { head: 575, each: 575 } },
+  { foodId: 'usda:2685573', names: ['cauliflower rice', 'riced cauliflower'], cup: 107 },
   { foodId: 'usda:169291', names: ['zucchini', 'courgette', 'summer squash', 'yellow squash'], cup: 124, pieces: { each: 196, small: 118, medium: 196, large: 323 } },
   { foodId: 'usda:2685570', names: ['butternut squash'], cup: 140, pieces: { each: 900, small: 600, large: 1300 } },
+  { foodId: 'usda:170489', names: ['winter squash', 'red kuri squash', 'kuri squash', 'kabocha squash', 'acorn squash'], cup: 116 },
   { foodId: 'usda:2685577', names: ['eggplant', 'aubergine'], cup: 82, pieces: { each: 458, small: 300, large: 548 } },
   { foodId: 'usda:2346406', names: ['cucumber', 'english cucumber', 'persian cucumber'], cup: 119, pieces: { each: 301 } },
   { foodId: 'usda:168389', names: ['asparagus', 'asparagus spear'], cup: 134, pieces: { bunch: 400, spear: 16, each: 16 } },
   { foodId: 'usda:2346400', names: ['green beans', 'french beans'], cup: 100 },
   { foodId: 'usda:170016', names: ['peas', 'frozen peas', 'green peas', 'petits pois'], cup: 134 },
-  { foodId: 'usda:168544', names: ['corn', 'frozen corn', 'sweetcorn', 'corn kernels', 'fresh corn'], cup: 145, pieces: { ear: 102, cob: 102, each: 102 } },
+  { foodId: 'usda:170010', names: ['snow peas', 'sugar snap peas', 'snap peas', 'mangetout'], cup: 63 },
+  { foodId: 'usda:168544', names: ['corn', 'frozen corn', 'sweetcorn', 'corn kernels', 'fresh corn', 'sweet corn', 'sweet corn kernels'], cup: 145, pieces: { ear: 102, cob: 102, each: 102 } },
   { foodId: 'usda:169216', names: ['canned corn', 'whole kernel corn'], cup: 164, pieces: { can: 425 }, drained: 0.7 },
   { foodId: 'usda:168450', names: ['pumpkin', 'pumpkin puree', 'canned pumpkin'], cup: 245, pieces: { can: 425 } },
 
@@ -246,12 +255,12 @@ export const STAPLES: readonly Staple[] = [
   // Grains, pasta and bread
   { foodId: 'usda:168877', names: ['rice', 'white rice', 'long-grain rice', 'long-grain white rice', 'basmati rice', 'jasmine rice', 'arborio rice', 'uncooked rice', 'uncooked white rice'], cup: 185 },
   { foodId: 'usda:168878', names: ['cooked rice', 'cooked white rice'], cup: 158 },
-  { foodId: 'usda:169704', names: ['cooked brown rice'], cup: 195 },
+  { foodId: 'usda:169704', names: ['cooked brown rice', 'cooked and cooled brown rice'], cup: 195 },
   { foodId: 'usda:169742', names: ['rice noodles', 'rice vermicelli', 'rice vermicelli noodles'], pieces: { package: 227 } },
   { foodId: 'usda:169703', names: ['brown rice', 'uncooked brown rice', 'long-grain brown rice'], cup: 185 },
-  { foodId: 'usda:169736', names: ['pasta', 'spaghetti', 'penne', 'macaroni', 'elbow macaroni', 'linguine', 'fettuccine', 'rigatoni', 'tagliatelle', 'pappardelle', 'fusilli', 'lasagna noodles', 'lasagne sheets', 'orzo', 'noodles', 'penne pasta', 'dried pasta', 'spaghetti noodles'], cup: 105, pieces: { each: 20, package: 454, sheet: 20, box: 454 } },
+  { foodId: 'usda:169736', names: ['pasta', 'spaghetti', 'penne', 'farfalle', 'bow-tie pasta', 'cavatappi', 'campanelle', 'ziti', 'bucatini', 'dried penne pasta', 'macaroni', 'elbow macaroni', 'linguine', 'fettuccine', 'rigatoni', 'tagliatelle', 'pappardelle', 'fusilli', 'lasagna noodles', 'lasagne sheets', 'orzo', 'noodles', 'penne pasta', 'dried pasta', 'spaghetti noodles'], cup: 105, pieces: { each: 20, package: 454, sheet: 20, box: 454 } },
   { foodId: 'usda:169731', names: ['egg noodles', 'wide egg noodles'], cup: 45, pieces: { package: 340 } },
-  { foodId: 'usda:168874', names: ['quinoa', 'uncooked quinoa'], cup: 170 },
+  { foodId: 'usda:168874', names: ['quinoa', 'uncooked quinoa', 'white quinoa'], cup: 170 },
   { foodId: 'usda:169699', names: ['couscous'], cup: 173 },
   { foodId: 'usda:174928', names: ['breadcrumbs', 'bread crumbs', 'dry bread crumbs', 'dried breadcrumbs', 'dried bread crumbs', 'panko', 'panko breadcrumbs', 'plain breadcrumbs', 'panko bread crumbs'], cup: 108 },
   { foodId: 'usda:174924', names: ['bread', 'white bread', 'fresh breadcrumbs'], cup: 45, pieces: { slice: 27, each: 27, loaf: 454 } },
@@ -260,6 +269,7 @@ export const STAPLES: readonly Staple[] = [
 
   // Beans, lentils and tofu
   { foodId: 'usda:172420', names: ['lentils', 'green lentils', 'brown lentils', 'dried lentils', 'puy lentils', 'french green lentils'], cup: 192 },
+  { foodId: 'usda:172421', names: ['cooked lentils', 'canned lentils'], cup: 198, pieces: { can: 425 }, drained: 0.6 },
   { foodId: 'usda:174284', names: ['red lentils', 'split red lentils'], cup: 192 },
   { foodId: 'usda:2707363', names: ['black beans', 'canned black beans'], ...CANNED_BEAN },
   { foodId: 'usda:174285', names: ['kidney beans', 'red kidney beans', 'canned kidney beans', 'pinto beans'], ...CANNED_BEAN },
@@ -274,12 +284,16 @@ export const STAPLES: readonly Staple[] = [
   // About two thirds of a whole bird is edible.
   { foodId: 'usda:171447', names: ['whole chicken', 'frying chicken', 'roasting chicken'], pieces: { each: 1000 } },
   { foodId: 'usda:2646171', names: ['chicken thigh', 'chicken thigh fillet'], pieces: { each: 90, small: 70, large: 120 } },
+  // Without the bone.
+  { foodId: 'usda:172373', names: ['chicken drumstick', 'chicken leg', 'drumstick'], pieces: { each: 75 } },
   { foodId: 'usda:171116', names: ['ground chicken', 'chicken mince'] },
   { foodId: 'usda:172850', names: ['ground turkey', 'turkey mince'] },
   { foodId: 'usda:2514744', names: ['ground beef', 'beef mince', 'minced beef', 'hamburger', 'hamburger meat', 'ground chuck', 'ground beef chuck', 'beef'] },
-  { foodId: 'usda:2514743', names: ['lean ground beef', 'lean minced beef', 'extra lean ground beef', 'lean beef mince'] },
+  { foodId: 'usda:2514743', names: ['lean ground beef', 'lean minced beef', 'extra lean ground beef', 'lean beef mince', '90% lean ground beef'] },
+  { foodId: 'usda:173110', names: ['93% lean ground beef'] },
   { foodId: 'usda:171206', names: ['stewing beef', 'beef stew meat', 'beef chuck', 'chuck roast', 'beef chuck roast', 'stew meat', 'stewing steak', 'braising steak'] },
   { foodId: 'usda:2646175', names: ['flank steak', 'skirt steak'] },
+  { foodId: 'usda:168707', names: ['flat iron steak'] },
   { foodId: 'usda:2514745', names: ['ground pork', 'pork mince', 'minced pork'] },
   { foodId: 'usda:167843', names: ['pork shoulder', 'pork butt', 'ground pork shoulder'] },
   { foodId: 'usda:2646168', names: ['pork chop', 'pork loin', 'boneless pork chop'], pieces: { each: 170 } },
@@ -288,7 +302,7 @@ export const STAPLES: readonly Staple[] = [
   { foodId: 'usda:168277', names: ['bacon', 'bacon strip', 'streaky bacon', 'pancetta', 'smoked bacon'], pieces: { each: 28, slice: 28, strip: 28, rasher: 28 } },
   { foodId: 'usda:173864', names: ['ham', 'cooked ham'], cup: 140, pieces: { slice: 28 } },
   { foodId: 'usda:171631', names: ['italian sausage', 'sausage', 'pork sausage', 'sweet italian sausage', 'mild italian sausage', 'hot italian sausage'], pieces: { each: 100, link: 100 } },
-  { foodId: 'usda:2706284', names: ['salmon', 'salmon fillet'], pieces: { each: 170, fillet: 170 } },
+  { foodId: 'usda:2706284', names: ['salmon', 'salmon fillet', 'salmon filet'], pieces: { each: 170, fillet: 170 } },
   { foodId: 'usda:171955', names: ['cod', 'cod fillet', 'white fish', 'white fish fillet'], pieces: { each: 170, fillet: 170 } },
   { foodId: 'usda:334194', names: ['tuna', 'canned tuna', 'tuna in water'], cup: 154, pieces: { can: 142 }, drained: 0.75 },
   { foodId: 'usda:174220', names: ['scallops', 'sea scallops', 'bay scallops'], cup: 227, pieces: { each: 25 } },
@@ -297,7 +311,7 @@ export const STAPLES: readonly Staple[] = [
   // Liquids
   { foodId: 'usda:173647', names: ['water', 'boiling water', 'ice water', 'ice', 'ice cube', 'lukewarm water'], cup: 237, pieces: { each: 25 } },
   { foodId: 'usda:174536', names: ['chicken broth', 'chicken stock', 'broth', 'stock', 'chicken bone broth', 'turkey stock'], ...BROTH },
-  { foodId: 'usda:171583', names: ['vegetable broth', 'vegetable stock'], ...BROTH },
+  { foodId: 'usda:171583', names: ['vegetable broth', 'vegetable stock', 'veggie broth', 'veggie stock'], ...BROTH },
   { foodId: 'usda:171179', names: ['beef broth', 'beef stock'], ...BROTH },
   { foodId: 'usda:171561', names: ['beef stock cube', 'beef bouillon cube', 'stock cube', 'bouillon cube', 'vegetable stock cube'], pieces: { each: 6 } },
   { foodId: 'usda:171563', names: ['chicken stock cube', 'chicken bouillon cube'], pieces: { each: 6 } },

@@ -76,6 +76,18 @@ describe('matching an ingredient line', () => {
     ['1 red chilli, finely chopped', /^Peppers, hot chili/, 15],
     ['1 teaspoon chili powder', /^Spices, chili powder/, 3],
     ['2 cups water', /water/, 474],
+    ['6-ounce package egg noodles', /^Noodles, egg, dry/, 170],
+    ['2-pound chicken breasts', /^Chicken, .*breast/, 907],
+    ['4 cups fat free (low sodium vegetable or chicken broth)', /vegetable broth/, 960],
+    ['2 tsp fresh (chopped rosemary)', /^Rosemary, fresh/, 1],
+    ['3 bone-in, (skin-on chicken breasts (about 3 lbs))', /^Chicken, .*breast/, 1361],
+    ['24 oz or 4 pieces of salmon', /^Fish, salmon, raw/, 680],
+    ['1 pound ground beef (93% lean)', /93% lean/, 454],
+    ['1 (28 ounce) can lentils, rinsed and drained', /^Lentils, .*cooked/, 476],
+    ['1 cup cooked and cooled brown rice', /^Rice, brown.*cooked/, 195],
+    ['1 pound flat iron steak', /^Beef, shoulder top blade/, 454],
+    ['4 tablespoons BBQ sauce', /^Sauce, barbecue/, 70],
+    ['3 cups cauliflower rice', /^Cauliflower, raw/, 321],
   ])('reads "%s"', async (line, name, amount) => {
     const result = await match(line);
     expect(result.source).toBe('known');
@@ -86,6 +98,15 @@ describe('matching an ingredient line', () => {
   it('marks a food found only by search as a guess', async () => {
     expect(await match('1 cup beer')).toMatchObject({ source: 'guess', name: 'Beer' });
     expect(await match('400g can Mutti chopped tomatoes')).toMatchObject({ source: 'guess', name: expect.stringMatching(/^Tomatoes, canned/) });
+  });
+
+  it('asks for a check when the database only has something close', async () => {
+    expect(await match('1 14-ounce can light coconut milk')).toEqual({ source: 'guess', name: 'Coconut milk', amount: 397 });
+  });
+
+  it('keeps notes that do not name the food out of the name', async () => {
+    expect(await match('3 cloves (about 10 g) garlic')).toMatchObject({ name: 'Garlic, raw', amount: 10 });
+    expect(await match('½ cup reduced sodium soy sauce (or gluten-free tamari)')).toMatchObject({ name: 'Soy sauce, reduced sodium' });
   });
 
   it('leaves the amount open when the line does not give one it can convert', async () => {
