@@ -50,6 +50,35 @@ const MIGRATIONS: readonly string[] = [
 
   CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
   `,
+  `
+  CREATE TABLE recipe (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    source_url TEXT UNIQUE,
+    author TEXT,
+    image_url TEXT,
+    total_minutes REAL,
+    servings REAL CHECK (servings > 0),
+    steps TEXT NOT NULL,
+    page_nutrients TEXT,
+    page_servings REAL CHECK (page_servings > 0),
+    nutrition_source TEXT NOT NULL CHECK (nutrition_source IN ('page', 'ingredients')),
+    created_at TEXT NOT NULL
+  );
+
+  -- food_id has no foreign key because the food may exist only in the bundled USDA database.
+  CREATE TABLE recipe_ingredient (
+    recipe_id TEXT NOT NULL REFERENCES recipe (id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    food_id TEXT,
+    amount REAL CHECK (amount >= 0),
+    match TEXT NOT NULL CHECK (match IN ('known', 'guess', 'yours', 'skipped', 'missing')),
+    PRIMARY KEY (recipe_id, position)
+  );
+
+  CREATE TABLE ingredient_mapping (ingredient TEXT PRIMARY KEY, food_id TEXT NOT NULL);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

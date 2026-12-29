@@ -1,49 +1,19 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { DayPicker, SlotPicker } from '@/components/diary';
-import { Button, Card, Field, ListRow, Notice, Row, Screen, Text } from '@/components/ui';
+import { FoodRow, useFoodSearch } from '@/components/food-search';
+import { Button, Card, Field, Notice, Row, Screen, Text } from '@/components/ui';
 import { useAction } from '@/components/use-action';
-import { listRecentFoods, saveFood, searchSavedFoods, searchUsdaFoods, type Food } from '@/db/foods';
-import { formatAmount } from '@/domain/format';
-import { useData, useQuery } from '@/providers/data-provider';
+import { saveFood, type Food } from '@/db/foods';
+import { useData } from '@/providers/data-provider';
 import { searchBrandedFoods } from '@/services/branded-search';
-
-const SEARCH_DELAY_MS = 200;
-
-function useDelayed(value: string): string {
-  const [delayed, setDelayed] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDelayed(value), SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return delayed;
-}
-
-function FoodRow({ food, onPress }: { food: Food; onPress: () => void }) {
-  return (
-    <ListRow
-      title={food.name}
-      detail={food.brand ?? undefined}
-      value={`${formatAmount(food.nutrientsPer100.kcal)} kcal/100 ${food.basis}`}
-      onPress={onPress}
-    />
-  );
-}
 
 const openFood = (id: string) => router.push({ pathname: '/food', params: { id } });
 
 export default function LogScreen() {
   const [text, setText] = useState('');
-  const query = useDelayed(text.trim());
-  const { data, error } = useQuery(useCallback(async ({ db, usda }) => {
-    if (!query) return { query, foods: await listRecentFoods(db) };
-    const saved = await searchSavedFoods(db, query);
-    const savedIds = new Set(saved.map((food) => food.id));
-    const bundled = await searchUsdaFoods(usda, query);
-    return { query, foods: [...saved, ...bundled.filter((food) => !savedIds.has(food.id))] };
-  }, [query]));
-
+  const { data, error } = useFoodSearch(text);
   return (
     <Screen>
       <DayPicker />
@@ -67,7 +37,7 @@ export default function LogScreen() {
           ) : null}
         </Card>
       ) : null}
-      {query ? <BrandedResults key={query} query={query} /> : null}
+      {data?.query ? <BrandedResults key={data.query} query={data.query} /> : null}
     </Screen>
   );
 }

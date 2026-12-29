@@ -46,6 +46,13 @@ export function isMassUnit(unit: StandardUnit): unit is MassUnit {
   return unit in GRAMS_PER_MASS_UNIT;
 }
 
+/** Converts to grams or milliliters. */
+export function toMetric(quantity: number, unit: StandardUnit): { quantity: number; unit: 'g' | 'ml' } {
+  return isMassUnit(unit)
+    ? { quantity: quantity * GRAMS_PER_MASS_UNIT[unit], unit: 'g' }
+    : { quantity: quantity * ML_PER_VOLUME_UNIT[unit], unit: 'ml' };
+}
+
 export type Portion = { label: string; amount: number };
 export type AmountBasis = 'g' | 'ml';
 

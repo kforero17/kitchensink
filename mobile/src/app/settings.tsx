@@ -59,7 +59,7 @@ function BackupCard() {
   });
   const confirmRestore = () => Alert.alert(
     'Replace everything?',
-    'Restoring replaces your foods, diary, targets and weights with the ones in the file.',
+    'Restoring replaces your foods, recipes, diary, targets and weights with the ones in the file.',
     [{ text: 'Cancel', style: 'cancel' }, { text: 'Choose file', style: 'destructive', onPress: restore }],
   );
 
