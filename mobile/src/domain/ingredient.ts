@@ -149,12 +149,12 @@ function normalizeLine(line: string): string {
     .replace(/^(?:about|approximately|approx\.?)\s+/i, '')
     .replace(/^(\d+)\s*[x×]\s*(?=\d)/i, '$1 ')
     .replace(/\bpkgs?\b\.?|\bpkts?\b\.?/i, 'package')
+    .replace(/^half (?:an?\s+)?/i, '1/2 ')
+    .replace(/^(an?|one)\s+(?=[a-z])/i, '1 ')
     .replace(/^([\d½ /]+?)\s*doz(?:en)?\b\.?/i, (match, dozens: string) => {
       const parsed = parseQuantity(dozens);
       return parsed ? String(parsed.max * 12) : match;
     })
-    .replace(/^half (?:an?\s+)?/i, '1/2 ')
-    .replace(/^(an?|one)\s+(?=[a-z])/i, '1 ')
     .replace(new RegExp(String.raw`^([\d${FRACTION_CHARS}/ .]+)\s*(?:heaping|heaped|level|scant|rounded|generous|good|big)\s+`, 'i'), '$1 ');
 }
 

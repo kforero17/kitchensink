@@ -1,5 +1,5 @@
 import { CameraView, useCameraPermissions, type BarcodeType } from 'expo-camera';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -20,21 +20,26 @@ type ScanState =
 
 export default function ScanScreen() {
   const colors = useColors();
+  // Set when the scanned food should go to the pantry instead of the diary.
+  const { target } = useLocalSearchParams<{ target?: 'pantry' }>();
   const { db, write } = useData();
   const [permission, requestPermission] = useCameraPermissions();
   const [state, setState] = useState<ScanState>({ status: 'scanning' });
   // The camera reports the same code many times before React re-renders.
   const isHandling = useRef(false);
 
+  const openFood = (id: string) =>
+    router.replace({ pathname: target === 'pantry' ? '/pantry-add' : '/food', params: { id } });
+
   const lookUp = async (barcode: string) => {
     setState({ status: 'looking', barcode });
     try {
       const saved = await findFoodByBarcode(db, barcode);
-      if (saved) return router.replace({ pathname: '/food', params: { id: saved.id } });
+      if (saved) return openFood(saved.id);
       const result = await lookUpBarcode(barcode);
       if (result.status === 'found') {
         await write((database) => saveFood(database, result.food, barcode));
-        return router.replace({ pathname: '/food', params: { id: result.food.id } });
+        return openFood(result.food.id);
       }
       const known = result.status === 'incomplete' ? result : { name: '', brand: '' };
       setState({ status: 'unknown', barcode, name: known.name, brand: known.brand });
@@ -60,7 +65,7 @@ export default function ScanScreen() {
   }
 
   const createFood = (barcode: string, name = '', brand = '') =>
-    router.replace({ pathname: '/custom-food', params: { barcode, name, brand } });
+    router.replace({ pathname: '/custom-food', params: { barcode, name, brand, target } });
 
   return (
     <View style={styles.fill}>

@@ -14,6 +14,13 @@ export function fromLocalDate(value: LocalDate): Date {
   return new Date(year, month - 1, day, 12);
 }
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** Rounding absorbs the hour gained or lost when clocks change. */
+export function daysBetween(from: LocalDate, to: LocalDate): number {
+  return Math.round((fromLocalDate(to).getTime() - fromLocalDate(from).getTime()) / MS_PER_DAY);
+}
+
 export function addDays(value: LocalDate, days: number): LocalDate {
   const date = fromLocalDate(value);
   date.setDate(date.getDate() + days);

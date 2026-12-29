@@ -4,7 +4,7 @@ import { STAPLES, type Staple } from './staples';
 import { searchWords } from './food-ranking';
 import { toMetric } from './units';
 
-const ML_PER_CUP = toMetric(1, 'cup').quantity;
+export const ML_PER_CUP = toMetric(1, 'cup').quantity;
 
 const STAPLE_BY_KEY = new Map<string, Staple>(
   STAPLES.flatMap((staple) => staple.names.map((name) => [ingredientKey(name), staple] as const)),
@@ -19,6 +19,12 @@ export function findStaple(names: readonly string[]): Staple | null {
     }
   }
   return null;
+}
+
+/** Finds how a food is usually counted. Several staples can share a food, so the name decides when it can. */
+export function findStapleForFood(name: string, foodId: string): Staple | null {
+  const named = findStaple([name]);
+  return named?.foodId === foodId ? named : (STAPLES.find((staple) => staple.foodId === foodId) ?? null);
 }
 
 /** Fine alone, but at the end of a name they would turn "goat cheese" into cheddar. */

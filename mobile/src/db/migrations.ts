@@ -79,6 +79,34 @@ const MIGRATIONS: readonly string[] = [
 
   CREATE TABLE ingredient_mapping (ingredient TEXT PRIMARY KEY, food_id TEXT NOT NULL);
   `,
+  `
+  -- Amounts are in the food's basis unit. The unit is only for display, and unit_amount is how much one of it holds.
+  CREATE TABLE inventory_lot (
+    id TEXT PRIMARY KEY,
+    food_id TEXT NOT NULL REFERENCES food (id),
+    name TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    unit_amount REAL NOT NULL CHECK (unit_amount > 0)
+  );
+
+  -- One action by the user, which is undone as a whole. AUTOINCREMENT keeps an undone id from being used again.
+  CREATE TABLE inventory_change (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  -- Stock is the sum of amount. location is set only when the event also sets where the lot is kept and expires_on.
+  CREATE TABLE inventory_event (
+    change_id INTEGER NOT NULL REFERENCES inventory_change (id) ON DELETE CASCADE,
+    lot_id TEXT NOT NULL REFERENCES inventory_lot (id) ON DELETE CASCADE,
+    amount REAL NOT NULL,
+    location TEXT CHECK (location IN ('fridge', 'freezer', 'pantry')),
+    expires_on TEXT,
+    PRIMARY KEY (change_id, lot_id)
+  );
+  CREATE INDEX inventory_event_lot ON inventory_event (lot_id, change_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
