@@ -32,8 +32,9 @@ export function RecipeLibrary({ onChoose }: { onChoose: (recipe: Recipe) => void
 
   return (
     <>
+      <Button label="Find recipes" onPress={() => router.push('/recipe-search')} />
       <Row>
-        <Button label="Add from link" grow onPress={() => router.push('/recipe-import')} />
+        <Button label="Add from link" variant="secondary" grow onPress={() => router.push('/recipe-import')} />
         <Button label="Enter by hand" variant="secondary" grow onPress={() => router.push('/recipe-edit')} />
       </Row>
       {error ? <Notice>{`Couldn’t load your recipes: ${error}`}</Notice> : null}

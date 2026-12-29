@@ -7,11 +7,12 @@ import { useAction } from '@/components/use-action';
 import { useData, useQuery } from '@/providers/data-provider';
 import { exportBackup, pickAndRestoreBackup } from '@/services/backup-files';
 import { getServerConfig, saveServerConfig, type ServerConfig } from '@/services/branded-search';
+import { getRecipeSearchKey, saveRecipeSearchKey } from '@/services/recipe-search';
 import { disableHealth, enableHealth, isHealthAvailable, isHealthEnabled } from '@/services/health';
 
 export default function SettingsScreen() {
   const { data, error } = useQuery(useCallback(async ({ db }) => ({
-    isHealthOn: await isHealthEnabled(db), server: await getServerConfig(),
+    isHealthOn: await isHealthEnabled(db), server: await getServerConfig(), recipeKey: await getRecipeSearchKey(),
   }), []));
   return (
     <Screen>
@@ -22,6 +23,7 @@ export default function SettingsScreen() {
       </Card>
       {data ? <HealthCard isOn={data.isHealthOn} /> : null}
       <BackupCard />
+      {data ? <RecipeSearchCard saved={data.recipeKey} /> : null}
       {data ? <ServerCard saved={data.server} /> : null}
       <Text variant="caption" color="textMuted">
         Food data: USDA FoodData Central, and Open Food Facts under the Open Database License.
@@ -71,6 +73,30 @@ function BackupCard() {
       {message ? <Text accessibilityRole="alert">{message}</Text> : null}
       <Button label="Export backup" variant="secondary" disabled={isBusy} onPress={() => run(() => write(exportBackup))} />
       <Button label="Restore from file" variant="danger" disabled={isBusy} onPress={confirmRestore} />
+    </Card>
+  );
+}
+
+function RecipeSearchCard({ saved }: { saved: string | null }) {
+  const { isBusy, error, run } = useAction();
+  const [key, setKey] = useState(saved ?? '');
+  const [isSaved, setIsSaved] = useState(false);
+  const change = (text: string) => {
+    setKey(text);
+    setIsSaved(false);
+  };
+  return (
+    <Card>
+      <Text variant="heading">Recipe search (optional)</Text>
+      <Text color="textMuted">
+        Finds recipes with Tiny Plates. Make a free key at tinyplates.dev. It is kept on this phone and is not in backups.
+      </Text>
+      <Field label="Tiny Plates key" value={key} onChangeText={change} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+      {error ? <Notice>{error}</Notice> : null}
+      <Button label={isSaved ? 'Saved' : 'Save'} variant="secondary" disabled={isBusy} onPress={() => run(async () => {
+        await saveRecipeSearchKey(key.trim());
+        setIsSaved(true);
+      })} />
     </Card>
   );
 }

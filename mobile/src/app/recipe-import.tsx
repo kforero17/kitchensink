@@ -1,35 +1,18 @@
-import { randomUUID } from 'expo-crypto';
 import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { Button, Card, Field, Notice, Screen, Text } from '@/components/ui';
 import { useAction } from '@/components/use-action';
-import { findRecipeIdByUrl, matchIngredients, saveRecipe } from '@/db/recipes';
-import { useData } from '@/providers/data-provider';
-import { fetchRecipe, findRecipeUrl } from '@/services/recipe-import';
+import { useImportRecipe } from '@/components/use-import-recipe';
 
 export default function RecipeImportScreen() {
-  const { db, usda, write } = useData();
+  const importRecipe = useImportRecipe();
   const { isBusy, error, run } = useAction();
   const [text, setText] = useState('');
 
-  const openRecipe = (id: string) => router.replace({ pathname: '/recipe', params: { id } });
-
   const add = () => run(async () => {
-    const url = findRecipeUrl(text);
-    if (!url) throw new Error('Paste the link to a recipe page.');
-    const existingId = await findRecipeIdByUrl(db, url);
-    if (existingId) return openRecipe(existingId);
-
-    const page = await fetchRecipe(url);
-    const id = randomUUID();
-    const ingredients = await matchIngredients({ db, usda }, page.ingredients);
-    await write((database) => saveRecipe(database, {
-      id, title: page.title, sourceUrl: url, author: page.author, imageUrl: page.imageUrl, totalMinutes: page.totalMinutes,
-      servings: page.servings, steps: page.steps, pageNutrients: page.nutrients, pageServings: page.servings,
-      nutritionSource: page.nutrients ? 'page' : 'ingredients', ingredients,
-    }));
-    openRecipe(id);
+    const id = await importRecipe(text);
+    router.replace({ pathname: '/recipe', params: { id } });
   });
 
   return (
