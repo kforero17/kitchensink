@@ -227,8 +227,8 @@ const LoadingMealPlanScreen: React.FC = () => {
         // Success! Set the meal plan and navigate to next screen
         setMealPlan(processedRecipes);
 
-        const mealTypes = [...new Set(processedRecipes.flatMap(r => r.tags.filter((t: string) => ['breakfast', 'lunch', 'dinner', 'snacks'].includes(t))))];
-        logMealPlanGenerated({ recipeCount: processedRecipes.length, mealTypes });
+        const generatedMealTypes = [...new Set(processedRecipes.flatMap(r => r.tags.filter((t: string) => ['breakfast', 'lunch', 'dinner', 'snacks'].includes(t))))];
+        logMealPlanGenerated({ recipeCount: processedRecipes.length, mealTypes: generatedMealTypes });
 
         // Log a sample of processed recipes with their imageUrls
         if (processedRecipes.length > 0) {
