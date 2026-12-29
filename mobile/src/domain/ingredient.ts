@@ -17,6 +17,8 @@ export type ParsedIngredient = Amounts & {
   pieces: string[];
   /** Possible names to look up, best first. */
   names: string[];
+  /** The ingredient as written, without preparation notes or alternatives. */
+  name: string;
   /** Identifies the ingredient itself, without preparation, so a correction can be reused. */
   key: string;
 };
@@ -71,17 +73,19 @@ function expandAlternatives(name: string): string[] {
   return shared ? [`${first} ${shared}`, first, ...others] : [first, ...others];
 }
 
-function describeFood(text: string, isCanned = false): Pick<ParsedIngredient, 'names' | 'key'> {
+function describeFood(text: string, isCanned = false): Pick<ParsedIngredient, 'names' | 'name' | 'key'> {
   const withoutNotes = text.replace(TRAILING_NOTE, '').replace(/\d+(?:[ -]\d+\/\d+)?\s*-?\s*(?:inch|cm|mm)\S*/gi, '');
   const parts = withoutNotes.split(/,|;|\s[-–—]\s/).map((part) => part.trim()).filter((part) => foodWords(part).length > 0);
   const [main] = parts;
-  if (!main) return { names: [], key: '' };
+  if (!main) return { names: [], name: '', key: '' };
   // The whole text comes first because "tomatoes, canned" are not fresh ones.
   const names = [...new Set([...(parts.length > 1 ? [parts.join(' ')] : []), ...expandAlternatives(main)])];
   const [mainName] = expandAlternatives(main);
+  const name = isCanned ? `canned ${mainName}` : mainName;
   return {
     names: isCanned ? names.flatMap((name) => [`canned ${name}`, name]) : names,
-    key: ingredientKey(isCanned ? `canned ${mainName}` : mainName),
+    name,
+    key: ingredientKey(name),
   };
 }
 

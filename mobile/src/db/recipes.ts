@@ -50,6 +50,11 @@ export async function getRecipe(databases: FoodDatabases, id: string): Promise<R
   return row ? (await loadRecipes(databases, [row]))[0] : null;
 }
 
+export async function listRecipesById(databases: FoodDatabases, ids: readonly string[]): Promise<Recipe[]> {
+  const marks = ids.map(() => '?').join(', ');
+  return loadRecipes(databases, await databases.db.getAllAsync<RecipeRow>(`SELECT * FROM recipe WHERE id IN (${marks})`, [...ids]));
+}
+
 export async function findRecipeIdByUrl(db: Database, url: string): Promise<string | null> {
   const row = await db.getFirstAsync<{ id: string }>('SELECT id FROM recipe WHERE source_url = ?', [url]);
   return row?.id ?? null;

@@ -18,7 +18,7 @@ export type Lot = Storage & {
   stock: number;
 };
 
-export type ChangeKind = 'add' | 'use' | 'discard' | 'correct' | 'store';
+export type ChangeKind = 'add' | 'buy' | 'use' | 'discard' | 'correct' | 'store';
 
 export type PantryChange = {
   id: number;
@@ -67,7 +67,7 @@ export async function getLot(db: Database, id: string): Promise<Lot | null> {
 /** Must run inside a transaction. */
 async function recordChange(
   db: Database, kind: ChangeKind, events: readonly { lotId: string; amount: number; storage?: Storage }[],
-): Promise<void> {
+): Promise<number> {
   const change = await db.getFirstAsync<{ id: number }>(
     'INSERT INTO inventory_change (kind, created_at) VALUES (?, ?) RETURNING id', [kind, new Date().toISOString()],
   );
@@ -78,6 +78,7 @@ async function recordChange(
       [change.id, lotId, amount, storage?.location ?? null, storage?.expiresOn ?? null],
     );
   }
+  return change.id;
 }
 
 async function requireLot(db: Database, id: string): Promise<Lot> {
@@ -86,17 +87,25 @@ async function requireLot(db: Database, id: string): Promise<Lot> {
   return lot;
 }
 
-export async function addStock(
-  db: Database, input: Storage & { id: string; name: string; food: Food; quantity: number; unit: StockUnit },
-): Promise<void> {
-  const { id, name, food, quantity, unit, location, expiresOn } = input;
-  await db.withTransactionAsync(async () => {
+export type NewLot = Storage & { id: string; name: string; food: Food; quantity: number; unit: StockUnit };
+
+/** Adds several lots as one change, which is undone as a whole. Must run inside a transaction. */
+export async function insertLots(db: Database, kind: 'add' | 'buy', lots: readonly NewLot[]): Promise<number> {
+  for (const { id, name, food, unit } of lots) {
     await saveFood(db, food);
     await db.runAsync(
       'INSERT INTO inventory_lot (id, food_id, name, unit, unit_amount) VALUES (?, ?, ?, ?, ?)',
       [id, food.id, name, unit.label, unit.amount],
     );
-    await recordChange(db, 'add', [{ lotId: id, amount: quantity * unit.amount, storage: { location, expiresOn } }]);
+  }
+  return recordChange(db, kind, lots.map(({ id, quantity, unit, location, expiresOn }) => (
+    { lotId: id, amount: quantity * unit.amount, storage: { location, expiresOn } }
+  )));
+}
+
+export async function addStock(db: Database, lot: NewLot): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await insertLots(db, 'add', [lot]);
   });
 }
 
@@ -175,7 +184,7 @@ export async function undoChange(db: Database, changeId: number): Promise<void> 
        GROUP BY l.id`,
       [changeId],
     );
-    const isAdd = change.kind === 'add';
+    const isAdd = change.kind === 'add' || change.kind === 'buy';
     const movesStock = change.kind !== 'store';
     const blocking = lots.find((lot) => (
       isAdd ? lot.later_count > 0 : movesStock && (lot.later_corrections > 0 || lot.stock_without < -EMPTY_AMOUNT)

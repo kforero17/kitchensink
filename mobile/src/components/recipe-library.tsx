@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
-import { Button, Card, Field, ListRow, Notice, Row, Screen, Text } from '@/components/ui';
+import { Button, Card, Field, ListRow, Notice, Row, Text } from '@/components/ui';
 import { listRecipes } from '@/db/recipes';
 import { searchWords } from '@/domain/food-ranking';
 import { formatAmount } from '@/domain/format';
@@ -13,26 +13,25 @@ function matchesSearch(recipe: Recipe, text: string): boolean {
   return searchWords(text).every((word) => available.some((option) => option.startsWith(word)));
 }
 
-function RecipeRow({ recipe }: { recipe: Recipe }) {
+function RecipeRow({ recipe, onPress }: { recipe: Recipe; onPress: () => void }) {
   const nutrients = chosenNutrition(recipe);
   const detail = [
     recipe.totalMinutes === null ? null : `${recipe.totalMinutes} min`,
     nutrients ? `${formatAmount(nutrients.protein, ' g')} protein` : null,
   ].filter(Boolean).join(' · ');
   return (
-    <ListRow title={recipe.title} detail={detail} value={nutrients ? formatAmount(nutrients.kcal, ' kcal') : undefined}
-      onPress={() => router.push({ pathname: '/recipe', params: { id: recipe.id } })} />
+    <ListRow title={recipe.title} detail={detail} value={nutrients ? formatAmount(nutrients.kcal, ' kcal') : undefined} onPress={onPress} />
   );
 }
 
-export default function RecipesScreen() {
+/** Your recipes with search, and ways to add more. */
+export function RecipeLibrary({ onChoose }: { onChoose: (recipe: Recipe) => void }) {
   const { data: recipes, error } = useQuery(listRecipes);
   const [text, setText] = useState('');
   const matches = recipes?.filter((recipe) => matchesSearch(recipe, text)) ?? [];
 
   return (
-    <Screen>
-      <Text variant="title">Recipes</Text>
+    <>
       <Row>
         <Button label="Add from link" grow onPress={() => router.push('/recipe-import')} />
         <Button label="Enter by hand" variant="secondary" grow onPress={() => router.push('/recipe-edit')} />
@@ -46,11 +45,11 @@ export default function RecipesScreen() {
           <Field label="Search by name or ingredient" value={text} onChangeText={setText} autoCorrect={false}
             clearButtonMode="while-editing" returnKeyType="search" />
           <Card>
-            {matches.map((recipe) => <RecipeRow key={recipe.id} recipe={recipe} />)}
+            {matches.map((recipe) => <RecipeRow key={recipe.id} recipe={recipe} onPress={() => onChoose(recipe)} />)}
             {matches.length === 0 ? <Text color="textMuted">No matches.</Text> : null}
           </Card>
         </>
       ) : null}
-    </Screen>
+    </>
   );
 }

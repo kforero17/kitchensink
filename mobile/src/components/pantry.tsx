@@ -54,7 +54,7 @@ export function StorageFields({ form }: { form: ReturnType<typeof useStorageForm
   );
 }
 
-const CHANGE_VERBS = { add: 'Added', use: 'Used', discard: 'Threw away' } as const;
+const CHANGE_VERBS = { add: 'Added', buy: 'Bought', use: 'Used', discard: 'Threw away' } as const;
 
 function describeChange({ kind, items }: PantryChange, today: string): string {
   return items.map(({ name, unit, amount, storage }) => {
