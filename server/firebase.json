@@ -1,0 +1,10 @@
+{
+  "functions": [
+    {
+      "source": ".",
+      "codebase": "kitchen-server",
+      "runtime": "nodejs24",
+      "ignore": ["node_modules", "src", "tests", ".git", "*.log", ".secret*"]
+    }
+  ]
+}
