@@ -105,6 +105,9 @@ function findShelfLife(names: readonly string[]): ShelfLife | null {
   return null;
 }
 
+/** Names a cooked dish for estimates, because its title could match an ingredient that keeps much longer. */
+export const LEFTOVER_NAMES: readonly string[] = ['leftover'];
+
 export function suggestLocation(names: readonly string[]): StorageLocation {
   return findShelfLife(names)?.usual ?? 'pantry';
 }

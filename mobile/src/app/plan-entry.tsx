@@ -8,6 +8,7 @@ import { RecipeLibrary } from '@/components/recipe-library';
 import { Button, Card, Choices, Field, Notice, Screen, Text } from '@/components/ui';
 import { useAction } from '@/components/use-action';
 import type { MealSlot } from '@/db/diary';
+import { undoChange } from '@/db/pantry';
 import { deletePlanEntry, getPlanEntry, savePlanEntry, type PlanEntry } from '@/db/plan';
 import { getRecipe } from '@/db/recipes';
 import { toLocalDate, type LocalDate } from '@/domain/dates';
@@ -26,9 +27,35 @@ export default function PlanEntryScreen() {
   if (error) return <Screen><Notice>{`Couldn’t load this meal: ${error}`}</Notice></Screen>;
   if (!id && !chosenId) return <Screen><RecipeLibrary onChoose={(recipe) => setChosenId(recipe.id)} /></Screen>;
   if (!data) return <Screen>{null}</Screen>;
+  if (data.entry && data.entry.cookedChangeId !== null) return <CookedMeal entry={data.entry} changeId={data.entry.cookedChangeId} />;
   if (data.recipe) return <PlanForm key={data.recipe.id} recipe={data.recipe} entry={data.entry} date={date} />;
   // Between choosing a recipe and loading it, the last result has none.
   return <Screen>{id ? <Notice>This meal is no longer planned.</Notice> : null}</Screen>;
+}
+
+function CookedMeal({ entry, changeId }: { entry: PlanEntry; changeId: number }) {
+  const { write } = useData();
+  const { isBusy, error, run } = useAction();
+  return (
+    <Screen>
+      <Text variant="title">{entry.recipe.title}</Text>
+      <Card>
+        <Text>You cooked this meal.</Text>
+        <Text variant="caption" color="textMuted">
+          Undoing puts the ingredients back in your pantry, and removes the leftovers and the diary entry.
+        </Text>
+        {error ? <Notice>{error}</Notice> : null}
+        <Button label="Undo cooking" variant="secondary" disabled={isBusy}
+          onPress={() => run(async () => { await write((db) => undoChange(db, changeId), { getDiaryDates: (dates) => dates }); })} />
+      </Card>
+      <Button label="Open recipe" variant="secondary"
+        onPress={() => router.push({ pathname: '/recipe', params: { id: entry.recipe.id } })} />
+      <Button label="Remove from plan" variant="danger" disabled={isBusy} onPress={() => run(async () => {
+        await write((db) => deletePlanEntry(db, entry.id));
+        router.back();
+      })} />
+    </Screen>
+  );
 }
 
 function PlanForm({ recipe, entry, date: initialDate }: { recipe: Recipe; entry: PlanEntry | null; date?: LocalDate }) {
@@ -71,8 +98,10 @@ function PlanForm({ recipe, entry, date: initialDate }: { recipe: Recipe; entry:
       <Button label={entry ? 'Save' : 'Add to plan'} disabled={isBusy || servings === null} onPress={save} />
       {entry ? (
         <>
+          <Button label="I cooked this" variant="secondary"
+            onPress={() => router.push({ pathname: '/cook', params: { planEntryId: entry.id } })} />
           <Button label="Open recipe" variant="secondary"
-            onPress={() => router.push({ pathname: '/recipe', params: { id: recipe.id } })} />
+            onPress={() => router.push({ pathname: '/recipe', params: { id: recipe.id, planEntryId: entry.id } })} />
           <Button label="Remove from plan" variant="danger" disabled={isBusy} onPress={() => remove(entry.id)} />
         </>
       ) : null}

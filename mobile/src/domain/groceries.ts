@@ -127,6 +127,53 @@ function isSkipped(need: GroceryNeed, skips: readonly GrocerySkip[]): boolean {
     && (throughDate === null || (need.lastDate <= throughDate && need.amount <= amount + EMPTY_AMOUNT)));
 }
 
+export type OpenStock = { lot: Lot; stock: number; identities: string[] };
+
+/** Stock that can be divided between needs. Leftovers are meals, not ingredients. */
+export function openStock(lots: readonly Lot[]): OpenStock[] {
+  return lots.filter((lot) => !lot.isLeftover).map((lot) => ({
+    lot, stock: lot.stock, identities: [foodIdentity(lot.food.id), ...nameIdentities([parseIngredient(lot.name).name])],
+  }));
+}
+
+export function findStock(need: GroceryNeed, pool: readonly OpenStock[]): OpenStock[] {
+  return pool.filter(({ identities }) => identities.some((identity) => need.identities.has(identity)));
+}
+
+type TakenStock = {
+  /** What was there, in the need's basis unit. */
+  stock: number;
+  missing: number;
+  /** In the basis unit of each lot's own food. */
+  taken: { lot: Lot; amount: number }[];
+  /** Lots whose amount cannot be compared with the need. */
+  uncomparable: Lot[];
+};
+
+/** Takes what is needed from the matches in order, so that no stock is counted for two needs. */
+export function takeStock(need: GroceryNeed, matches: readonly OpenStock[]): TakenStock {
+  const result: TakenStock = { stock: 0, missing: need.amount, taken: [], uncomparable: [] };
+  for (const match of matches) {
+    if (match.stock < EMPTY_AMOUNT) continue;
+    const available = need.food && convertAmount(match.stock, match.lot.food, need.food, need.name);
+    if (available === null) {
+      result.uncomparable.push(match.lot);
+      continue;
+    }
+    result.stock += available;
+    const used = Math.min(available, result.missing);
+    const amount = match.stock * (used / available);
+    if (amount > 0) result.taken.push({ lot: match.lot, amount });
+    match.stock -= amount;
+    result.missing -= used;
+  }
+  return result;
+}
+
+export function isPastDate({ expiresOn }: Lot, today: LocalDate): boolean {
+  return expiresOn !== null && expiresOn < today;
+}
+
 /**
  * Subtracts what is in the pantry. Food past its date is not counted, and no stock is counted for two needs.
  * Dates between now and the meal are ignored, or meat bought today for Friday would stay on the list.
@@ -134,32 +181,16 @@ function isSkipped(need: GroceryNeed, skips: readonly GrocerySkip[]): boolean {
 export function compareWithStock(
   needs: readonly GroceryNeed[], lots: readonly Lot[], skips: readonly GrocerySkip[], today: LocalDate,
 ): GroceryLine[] {
-  const left = lots.map((lot) => ({
-    lot, stock: lot.stock, identities: [foodIdentity(lot.food.id), ...nameIdentities([parseIngredient(lot.name).name])],
-  }));
+  const pool = openStock(lots);
   return needs.map((need) => {
-    const matches = left.filter(({ identities }) => identities.some((identity) => need.identities.has(identity)));
-    const usable = matches.filter(({ lot, stock }) => stock >= EMPTY_AMOUNT && (lot.expiresOn === null || lot.expiresOn >= today));
-    let stock = 0;
-    let missing = need.amount;
-    let hasUncomparable = false;
-    for (const match of usable) {
-      const available = need.food && convertAmount(match.stock, match.lot.food, need.food, need.name);
-      if (available === null) {
-        hasUncomparable = true;
-        continue;
-      }
-      stock += available;
-      const taken = Math.min(available, missing);
-      match.stock -= match.stock * (taken / available);
-      missing -= taken;
-    }
+    const matches = findStock(need, pool);
+    const { stock, missing, uncomparable } = takeStock(need, matches.filter(({ lot }) => !isPastDate(lot, today)));
     const isCovered = missing < EMPTY_AMOUNT;
     const status = isSkipped(need, skips) ? 'skipped'
       : isCovered && stock > 0 ? 'stocked'
-      : hasUncomparable ? 'some'
+      : uncomparable.length > 0 ? 'some'
       : 'buy';
-    return { ...need, status, stock, missing: isCovered ? 0 : missing, hasPastDate: matches.some(({ lot }) => lot.expiresOn !== null && lot.expiresOn < today) };
+    return { ...need, status, stock, missing: isCovered ? 0 : missing, hasPastDate: matches.some(({ lot }) => isPastDate(lot, today)) };
   });
 }
 

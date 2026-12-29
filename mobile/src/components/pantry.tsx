@@ -54,9 +54,14 @@ export function StorageFields({ form }: { form: ReturnType<typeof useStorageForm
   );
 }
 
-const CHANGE_VERBS = { add: 'Added', buy: 'Bought', use: 'Used', discard: 'Threw away' } as const;
+const CHANGE_VERBS = { add: 'Added', buy: 'Bought', use: 'Used', discard: 'Threw away', eat: 'Ate' } as const;
 
-function describeChange({ kind, items }: PantryChange, today: string): string {
+function describeChange({ kind, title, items }: PantryChange, today: string): string {
+  if (kind === 'cook') {
+    return [`Cooked ${title}`, ...items.map(({ name, unit, amount }) => (
+      amount < 0 ? `Used ${name}, ${formatStock(-amount, unit)}` : `Stored ${formatStock(amount, unit)}`
+    ))].join('\n');
+  }
   return items.map(({ name, unit, amount, storage }) => {
     if (kind === 'store') {
       return storage ? `${name}: ${LOCATION_LABELS[storage.location]} · ${formatExpiry(storage.expiresOn, today)}` : name;
@@ -79,7 +84,7 @@ export function ChangeRow({ change }: { change: PantryChange }) {
           <Text variant="caption" color="textMuted">{`\n${formatDay(toLocalDate(new Date(change.createdAt)), today)}`}</Text>
         </Text>
         <Button label="Undo" accessibilityLabel={`Undo: ${description}`} variant="secondary" disabled={isBusy}
-          onPress={() => run(() => write((db) => undoChange(db, change.id)))} />
+          onPress={() => run(() => write((db) => undoChange(db, change.id), { getDiaryDates: (dates) => dates }).then(() => undefined))} />
       </Row>
       {error ? <Notice>{error}</Notice> : null}
     </>

@@ -134,6 +134,15 @@ const MIGRATIONS: readonly string[] = [
     through_date TEXT
   );
   `,
+  `
+  -- A leftover is measured in servings of its own archived food, which keeps the nutrients from when it was cooked.
+  ALTER TABLE inventory_lot ADD COLUMN is_leftover INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE inventory_change ADD COLUMN title TEXT;
+
+  -- Undoing the change also takes the meal out of the diary, and makes the planned meal uncooked again.
+  ALTER TABLE log_entry ADD COLUMN change_id INTEGER REFERENCES inventory_change (id) ON DELETE CASCADE;
+  ALTER TABLE plan_entry ADD COLUMN cooked_change_id INTEGER REFERENCES inventory_change (id) ON DELETE SET NULL;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

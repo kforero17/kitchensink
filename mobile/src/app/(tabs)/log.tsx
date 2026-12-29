@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { DayPicker, SlotPicker } from '@/components/diary';
 import { FoodRow, useFoodSearch } from '@/components/food-search';
+import { LeftoverList } from '@/components/leftovers';
 import { Button, Card, Field, Notice, Row, Screen, Text } from '@/components/ui';
 import { useAction } from '@/components/use-action';
 import { saveFood, type Food } from '@/db/foods';
@@ -26,6 +27,7 @@ export default function LogScreen() {
         <Button label="New food" variant="secondary" grow onPress={() => router.push('/custom-food')} />
       </Row>
       {error ? <Notice>{`Search failed: ${error}`}</Notice> : null}
+      {text.trim() ? null : <LeftoverList />}
       {data ? (
         <Card>
           <Text variant="heading">{data.query ? 'Results' : 'Recent'}</Text>

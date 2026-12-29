@@ -16,24 +16,28 @@ export type Lot = Storage & {
   unit: StockUnit;
   /** What is left, in the food's basis unit. */
   stock: number;
+  /** A cooked dish, counted in servings. It is eaten, not used as an ingredient. */
+  isLeftover: boolean;
 };
 
-export type ChangeKind = 'add' | 'buy' | 'use' | 'discard' | 'correct' | 'store';
+export type ChangeKind = 'add' | 'buy' | 'use' | 'discard' | 'correct' | 'store' | 'cook' | 'eat';
 
 export type PantryChange = {
   id: number;
   kind: ChangeKind;
+  /** What was cooked. */
+  title: string | null;
   createdAt: string;
   items: { name: string; unit: StockUnit; amount: number; storage: Storage | null }[];
 };
 
 type LotRow = {
   id: string; food_id: string; name: string; unit: string; unit_amount: number;
-  location: StorageLocation; expires_on: LocalDate | null; stock: number;
+  location: StorageLocation; expires_on: LocalDate | null; stock: number; is_leftover: number;
 };
 
 const SELECT_LOTS = `
-  SELECT l.id, l.food_id, l.name, l.unit, l.unit_amount, s.location, s.expires_on,
+  SELECT l.id, l.food_id, l.name, l.unit, l.unit_amount, l.is_leftover, s.location, s.expires_on,
     (SELECT SUM(amount) FROM inventory_event WHERE lot_id = l.id) AS stock
   FROM inventory_lot l
   JOIN inventory_event s ON s.lot_id = l.id AND s.change_id =
@@ -46,7 +50,7 @@ async function loadLots(db: Database, rows: LotRow[]): Promise<Lot[]> {
     const food = foodById.get(row.food_id);
     return food ? [{
       id: row.id, name: row.name, food, unit: { label: row.unit, amount: row.unit_amount },
-      location: row.location, expiresOn: row.expires_on, stock: row.stock,
+      location: row.location, expiresOn: row.expires_on, stock: row.stock, isLeftover: row.is_leftover === 1,
     }] : [];
   });
 }
@@ -65,11 +69,11 @@ export async function getLot(db: Database, id: string): Promise<Lot | null> {
 }
 
 /** Must run inside a transaction. */
-async function recordChange(
-  db: Database, kind: ChangeKind, events: readonly { lotId: string; amount: number; storage?: Storage }[],
+export async function recordChange(
+  db: Database, kind: ChangeKind, events: readonly { lotId: string; amount: number; storage?: Storage }[], title: string | null = null,
 ): Promise<number> {
   const change = await db.getFirstAsync<{ id: number }>(
-    'INSERT INTO inventory_change (kind, created_at) VALUES (?, ?) RETURNING id', [kind, new Date().toISOString()],
+    'INSERT INTO inventory_change (kind, created_at, title) VALUES (?, ?, ?) RETURNING id', [kind, new Date().toISOString(), title],
   );
   if (!change) throw new Error('The pantry change was not saved.');
   for (const { lotId, amount, storage } of events) {
@@ -81,7 +85,7 @@ async function recordChange(
   return change.id;
 }
 
-async function requireLot(db: Database, id: string): Promise<Lot> {
+export async function requireLot(db: Database, id: string): Promise<Lot> {
   const lot = await getLot(db, id);
   if (!lot) throw new Error('This item is no longer in your pantry.');
   return lot;
@@ -136,24 +140,24 @@ export async function setStorage(db: Database, lotId: string, storage: Storage):
 }
 
 type ChangeRow = {
-  id: number; kind: ChangeKind; created_at: string; name: string; unit: string; unit_amount: number;
+  id: number; kind: ChangeKind; created_at: string; title: string | null; name: string | null; unit: string; unit_amount: number;
   amount: number; location: StorageLocation | null; expires_on: LocalDate | null;
 };
 
-/** Newest first. */
+/** Newest first. A meal cooked without anything from the pantry is a change with no items. */
 export async function listChanges(db: Database, limit: number): Promise<PantryChange[]> {
   const rows = await db.getAllAsync<ChangeRow>(
-    `SELECT c.id, c.kind, c.created_at, l.name, l.unit, l.unit_amount, e.amount, e.location, e.expires_on
+    `SELECT c.id, c.kind, c.created_at, c.title, l.name, l.unit, l.unit_amount, e.amount, e.location, e.expires_on
      FROM (SELECT * FROM inventory_change ORDER BY id DESC LIMIT ?) c
-     JOIN inventory_event e ON e.change_id = c.id
-     JOIN inventory_lot l ON l.id = e.lot_id
+     LEFT JOIN inventory_event e ON e.change_id = c.id
+     LEFT JOIN inventory_lot l ON l.id = e.lot_id
      ORDER BY c.id DESC, l.name`,
     [limit],
   );
   const changes = new Map<number, PantryChange>();
   for (const row of rows) {
-    const change = changes.get(row.id) ?? { id: row.id, kind: row.kind, createdAt: row.created_at, items: [] };
-    change.items.push({
+    const change = changes.get(row.id) ?? { id: row.id, kind: row.kind, title: row.title, createdAt: row.created_at, items: [] };
+    if (row.name !== null) change.items.push({
       name: row.name, unit: { label: row.unit, amount: row.unit_amount }, amount: row.amount,
       storage: row.location && { location: row.location, expiresOn: row.expires_on },
     });
@@ -162,18 +166,24 @@ export async function listChanges(db: Database, limit: number): Promise<PantryCh
   return [...changes.values()];
 }
 
-type UndoRow = { lot_id: string; name: string; stock_without: number; later_count: number; later_corrections: number };
+type UndoRow = { lot_id: string; food_id: string; name: string; is_leftover: number; is_new: number; stock_without: number; later_count: number; later_corrections: number };
 
 /**
  * Takes back a whole change. Refuses when a later change depends on it: an item that was used cannot be un-added, and
  * an amount checked by hand must not move because of something that happened before the check.
+ * Returns the diary days that lost an entry.
  */
-export async function undoChange(db: Database, changeId: number): Promise<void> {
+export async function undoChange(db: Database, changeId: number): Promise<LocalDate[]> {
+  let diaryDates: LocalDate[] = [];
   await db.withTransactionAsync(async () => {
     const change = await db.getFirstAsync<{ kind: ChangeKind }>('SELECT kind FROM inventory_change WHERE id = ?', [changeId]);
     if (!change) throw new Error('This change was already undone.');
+    const logged = await db.getAllAsync<{ local_date: LocalDate }>(
+      'SELECT DISTINCT local_date FROM log_entry WHERE change_id = ?', [changeId],
+    );
+    diaryDates = logged.map((row) => row.local_date);
     const lots = await db.getAllAsync<UndoRow>(
-      `SELECT l.id AS lot_id, l.name,
+      `SELECT l.id AS lot_id, l.food_id, l.name, l.is_leftover, MIN(e.change_id) = ?1 AS is_new,
          TOTAL(CASE WHEN e.change_id <> ?1 THEN e.amount END) AS stock_without,
          COUNT(CASE WHEN e.change_id > ?1 THEN 1 END) AS later_count,
          COUNT(CASE WHEN e.change_id > ?1 AND c.kind = 'correct' THEN 1 END) AS later_corrections
@@ -184,15 +194,18 @@ export async function undoChange(db: Database, changeId: number): Promise<void> 
        GROUP BY l.id`,
       [changeId],
     );
-    const isAdd = change.kind === 'add' || change.kind === 'buy';
     const movesStock = change.kind !== 'store';
     const blocking = lots.find((lot) => (
-      isAdd ? lot.later_count > 0 : movesStock && (lot.later_corrections > 0 || lot.stock_without < -EMPTY_AMOUNT)
+      lot.is_new ? lot.later_count > 0 : movesStock && (lot.later_corrections > 0 || lot.stock_without < -EMPTY_AMOUNT)
     ));
     if (blocking) throw new Error(`Undo the later changes to ${blocking.name} first.`);
     await db.runAsync('DELETE FROM inventory_change WHERE id = ?', [changeId]);
-    if (isAdd) for (const lot of lots) await db.runAsync('DELETE FROM inventory_lot WHERE id = ?', [lot.lot_id]);
+    for (const lot of lots.filter(({ is_new }) => is_new)) {
+      await db.runAsync('DELETE FROM inventory_lot WHERE id = ?', [lot.lot_id]);
+      if (lot.is_leftover) await db.runAsync('DELETE FROM food WHERE id = ?', [lot.food_id]);
+    }
   });
+  return diaryDates;
 }
 
 /** Finds foods for a line such as "12 eggs". A common ingredient, or one you corrected before, comes first. */

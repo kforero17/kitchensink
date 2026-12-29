@@ -29,8 +29,9 @@ export function MealPlan() {
               <Button label="Add" accessibilityLabel={`Plan a meal for ${day}`} variant="plain"
                 onPress={() => router.push({ pathname: '/plan-entry', params: { date } })} />
             </Row>
-            {entries.filter((entry) => entry.date === date).map(({ id, slot, servings, recipe }) => (
-              <ListRow key={id} title={recipe.title} detail={MEAL_LABELS[slot]} value={`Makes ${formatQuantity(servings)}`}
+            {entries.filter((entry) => entry.date === date).map(({ id, slot, servings, recipe, cookedChangeId }) => (
+              <ListRow key={id} title={recipe.title} detail={MEAL_LABELS[slot]} 
+                value={cookedChangeId === null ? `Makes ${formatQuantity(servings)}` : 'Cooked'}
                 onPress={() => router.push({ pathname: '/plan-entry', params: { id } })} />
             ))}
           </Card>
