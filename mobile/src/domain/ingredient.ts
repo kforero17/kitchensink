@@ -40,7 +40,7 @@ const DESCRIPTORS = new Set(`
 /** Dropped only when no food matches with them, because "ground beef" and "fresh basil" are not "beef" and "basil". */
 const WEAK_DESCRIPTORS = new Set(['fresh', 'ground', 'raw', 'whole', 'crushed', 'frozen', 'hot', 'plain', 'dry', 'light', 'lean']);
 
-function singular(word: string): string {
+export function singular(word: string): string {
   if (word.endsWith('ies') && word.length > 4) return `${word.slice(0, -3)}y`;
   if (/(?:ch|sh|x|toe|tatoe)s$/.test(word) || /(?:ches|shes|xes|oes)$/.test(word)) return word.replace(/e?s$/, '');
   return word.length > 3 && word.endsWith('s') && !/(?:ss|us)$/.test(word) ? word.slice(0, -1) : word;

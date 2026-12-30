@@ -6,7 +6,7 @@ import { SCHEMA_VERSION } from './migrations';
 /** Parents come before children so that restoring satisfies foreign keys. */
 const TABLES = [
   'food', 'food_barcode', 'nutrition_target', 'weight_entry', 'setting',
-  'recipe', 'recipe_ingredient', 'ingredient_mapping',
+  'recipe', 'recipe_ingredient', 'ingredient_mapping', 'dietary_check',
   'inventory_lot', 'inventory_change', 'inventory_event',
   'log_entry', 'plan_entry', 'grocery_item', 'grocery_skip',
 ] as const;

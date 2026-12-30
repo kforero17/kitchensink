@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Image, Linking, StyleSheet, View } from 'react-native';
 
+import { DietaryCard } from '@/components/dietary-card';
 import { DayPicker, MacroBars, SlotPicker } from '@/components/diary';
 import { Button, Card, Choices, Field, ListRow, Notice, Row, Screen, Text } from '@/components/ui';
 import { useAction } from '@/components/use-action';
@@ -68,6 +69,7 @@ function RecipeDetails({ recipe, planEntryId }: { recipe: Recipe; planEntryId?: 
         <Button label="I cooked this"
           onPress={() => router.push({ pathname: '/cook', params: planEntryId ? { planEntryId } : { recipeId: recipe.id } })} />
       )}
+      <DietaryCard recipe={recipe} />
       <NutritionCard recipe={recipe} />
       <LogCard recipe={recipe} />
       {recipe.servings === null ? null : (
