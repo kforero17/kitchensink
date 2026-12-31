@@ -1,4 +1,5 @@
 import type { Food } from '@/db/foods';
+import type { MealSlot } from '@/db/diary';
 import type { MatchSource } from '@/db/ingredient-matching';
 import { hasAmount, parseIngredient } from './ingredient';
 import { scaleNutrients, sumNutrients, type Nutrients } from './nutrients';
@@ -25,6 +26,8 @@ export type Recipe = {
   pageNutrients: Nutrients | null;
   pageServings: number | null;
   nutritionSource: NutritionSource;
+  /** The meals this suits, or `null` to work it out from the title. */
+  meals: readonly MealSlot[] | null;
   ingredients: RecipeIngredient[];
 };
 

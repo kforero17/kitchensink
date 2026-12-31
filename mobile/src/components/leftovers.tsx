@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { eatLeftover } from '@/db/cooking';
 import { MEAL_LABELS } from '@/db/diary';
 import { listStock, type Lot } from '@/db/pantry';
+import type { PlanEntry } from '@/db/plan';
 import { toLocalDate } from '@/domain/dates';
 import { formatExpiry } from '@/domain/expiry';
 import { formatAmount, formatDay, formatQuantity, parseAmount } from '@/domain/format';
@@ -37,19 +38,24 @@ export function LeftoverList() {
   );
 }
 
-export function EatLeftover({ lot }: { lot: Lot }) {
+/** `meal` is the planned meal this is. Without it, the portion goes to the day and meal selected in the diary. */
+export function EatLeftover({ lot, meal }: { lot: Lot; meal?: PlanEntry }) {
   const { write } = useData();
-  const { selection } = useDiarySelection();
+  const { selection, select } = useDiarySelection();
   const { isBusy, error, run } = useAction();
-  const [amount, setAmount] = useState(() => formatQuantity(Math.min(1, lot.stock / lot.unit.amount)));
+  const [amount, setAmount] = useState(() => formatQuantity(Math.min(meal?.portion ?? 1, lot.stock / lot.unit.amount)));
+  // A meal planned for a later day but eaten now is logged today.
+  const today = toLocalDate(new Date());
+  const target = meal ? { slot: meal.slot, date: meal.date < today ? meal.date : today } : selection;
   const servings = parseAmount(amount);
   const kcal = servings === null ? null : scaleNutrients(lot.food.nutrientsPer100, (servings * lot.unit.amount) / 100).kcal;
 
   const add = () => run(async () => {
     if (servings === null) return;
-    const { date, slot } = selection;
-    await write((db) => eatLeftover(db, lot.id, { id: randomUUID(), localDate: date, slot, servings }), { diaryDate: date });
+    const { date, slot } = target;
+    await write((db) => eatLeftover(db, lot.id, { id: randomUUID(), localDate: date, slot, servings }, meal?.id), { diaryDate: date });
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    select({ date, slot });
     router.dismissTo('/');
   });
 
@@ -58,10 +64,9 @@ export function EatLeftover({ lot }: { lot: Lot }) {
       <Text variant="heading">Log a portion</Text>
       <Field label="Servings eaten" suffix={formatAmount(kcal, ' kcal')} value={amount} onChangeText={setAmount}
         keyboardType="numbers-and-punctuation" selectTextOnFocus returnKeyType="done" />
-      <DayPicker />
-      <SlotPicker />
+      {meal ? null : <><DayPicker /><SlotPicker /></>}
       {error ? <Notice>{error}</Notice> : null}
-      <Button label={`Add to ${MEAL_LABELS[selection.slot]}, ${formatDay(selection.date)}`} disabled={isBusy || servings === null}
+      <Button label={`Add to ${MEAL_LABELS[target.slot]}, ${formatDay(target.date)}`} disabled={isBusy || servings === null}
         onPress={add} />
     </Card>
   );

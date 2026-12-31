@@ -8,7 +8,7 @@ import { useAction } from '@/components/use-action';
 import { copyMeal, getTarget, listDay, MEAL_LABELS, MEAL_SLOTS, type LogEntry, type MealSlot } from '@/db/diary';
 import { listPlan, type PlanEntry } from '@/db/plan';
 import { addDays } from '@/domain/dates';
-import { formatAmount, formatQuantity } from '@/domain/format';
+import { formatAmount, formatQuantity, formatServings } from '@/domain/format';
 import { sumNutrients, type Nutrients } from '@/domain/nutrients';
 import type { DailyTarget } from '@/domain/targets';
 import { useData, useQuery } from '@/providers/data-provider';
@@ -113,9 +113,11 @@ function MealCard({ slot, entries, planned, onAdd, onCopy, isCopying }: {
           onPress={() => router.push({ pathname: '/entry', params: { id: entry.id } })}
         />
       ))}
-      {planned.map(({ id, recipe }) => (
-        <ListRow key={id} title={recipe.title} detail="Planned"
-          onPress={() => router.push({ pathname: '/recipe', params: { id: recipe.id, planEntryId: id } })} />
+      {planned.map(({ id, recipe, portion, leftoverOf }) => (
+        <ListRow key={id} title={recipe.title}
+          detail={[leftoverOf ? 'Planned leftovers' : 'Planned', portion && `eat ${formatServings(portion)}`].filter(Boolean).join(' · ')}
+          onPress={() => (leftoverOf ? router.push({ pathname: '/plan-entry', params: { id } })
+            : router.push({ pathname: '/recipe', params: { id: recipe.id, planEntryId: id } }))} />
       ))}
       <Row>
         <Button label="Add" accessibilityLabel={`Add to ${label}`} variant="secondary" grow onPress={onAdd} />
