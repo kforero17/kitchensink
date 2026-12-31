@@ -3,6 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { DietaryCard } from '@/components/dietary-card';
 import { DayStepper, SLOT_OPTIONS } from '@/components/diary';
 import { RecipeLibrary } from '@/components/recipe-library';
 import { Button, Card, Choices, Field, Notice, Screen, Text } from '@/components/ui';
@@ -88,6 +89,7 @@ function PlanForm({ recipe, entry, date: initialDate }: { recipe: Recipe; entry:
             onPress={() => router.push({ pathname: '/recipe-edit', params: { id: recipe.id } })} />
         </Card>
       ) : null}
+      <DietaryCard recipe={recipe} isQuietWhenFits />
       <Card>
         <DayStepper date={date} onChange={setDate} min={today} />
         <Choices label="Meal" options={SLOT_OPTIONS} value={slot} onChange={setSlot} />

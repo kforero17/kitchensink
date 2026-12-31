@@ -143,6 +143,10 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE log_entry ADD COLUMN change_id INTEGER REFERENCES inventory_change (id) ON DELETE CASCADE;
   ALTER TABLE plan_entry ADD COLUMN cooked_change_id INTEGER REFERENCES inventory_change (id) ON DELETE SET NULL;
   `,
+  `
+  -- Foods and texts a person has confirmed to be free of something they avoid.
+  CREATE TABLE dietary_check (key TEXT NOT NULL, trait TEXT NOT NULL, PRIMARY KEY (key, trait));
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

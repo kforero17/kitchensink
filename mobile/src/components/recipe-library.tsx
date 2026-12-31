@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { Button, Card, Field, ListRow, Notice, Row, Text } from '@/components/ui';
+import { loadDietaryProfile } from '@/db/dietary';
 import { listRecipes } from '@/db/recipes';
+import { checkRecipe, summarizeFit } from '@/domain/dietary';
 import { searchWords } from '@/domain/food-ranking';
 import { formatAmount } from '@/domain/format';
 import { chosenNutrition, type Recipe } from '@/domain/recipe-nutrition';
@@ -13,9 +15,10 @@ function matchesSearch(recipe: Recipe, text: string): boolean {
   return searchWords(text).every((word) => available.some((option) => option.startsWith(word)));
 }
 
-function RecipeRow({ recipe, onPress }: { recipe: Recipe; onPress: () => void }) {
+function RecipeRow({ recipe, warning, onPress }: { recipe: Recipe; warning: string | null; onPress: () => void }) {
   const nutrients = chosenNutrition(recipe);
   const detail = [
+    warning,
     recipe.totalMinutes === null ? null : `${recipe.totalMinutes} min`,
     nutrients ? `${formatAmount(nutrients.protein, ' g')} protein` : null,
   ].filter(Boolean).join(' · ');
@@ -26,7 +29,12 @@ function RecipeRow({ recipe, onPress }: { recipe: Recipe; onPress: () => void })
 
 /** Your recipes with search, and ways to add more. */
 export function RecipeLibrary({ onChoose }: { onChoose: (recipe: Recipe) => void }) {
-  const { data: recipes, error } = useQuery(listRecipes);
+  const { data, error } = useQuery(useCallback(async (databases) => ({
+    recipes: await listRecipes(databases), profile: await loadDietaryProfile(databases.db),
+  }), []));
+  const recipes = data?.recipes;
+  const warnings = useMemo(() => new Map(data?.recipes.map((recipe) =>
+    [recipe.id, summarizeFit(checkRecipe(recipe, data.profile.rules, data.profile.checks))])), [data]);
   const [text, setText] = useState('');
   const matches = recipes?.filter((recipe) => matchesSearch(recipe, text)) ?? [];
 
@@ -46,7 +54,7 @@ export function RecipeLibrary({ onChoose }: { onChoose: (recipe: Recipe) => void
           <Field label="Search by name or ingredient" value={text} onChangeText={setText} autoCorrect={false}
             clearButtonMode="while-editing" returnKeyType="search" />
           <Card>
-            {matches.map((recipe) => <RecipeRow key={recipe.id} recipe={recipe} onPress={() => onChoose(recipe)} />)}
+            {matches.map((recipe) => <RecipeRow key={recipe.id} recipe={recipe} warning={warnings.get(recipe.id) ?? null} onPress={() => onChoose(recipe)} />)}
             {matches.length === 0 ? <Text color="textMuted">No matches.</Text> : null}
           </Card>
         </>

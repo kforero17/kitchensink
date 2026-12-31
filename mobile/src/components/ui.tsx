@@ -154,6 +154,35 @@ export function Field({ label, suffix, inRow = false, ...props }: Omit<TextInput
   );
 }
 
+/** Any number of options can be on. */
+export function Toggles<T extends string>({ label, options, values, onChange }: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  values: readonly T[];
+  onChange: (values: T[]) => void;
+}) {
+  const colors = useColors();
+  return (
+    <View accessibilityLabel={label} style={styles.choices}>
+      {options.map((option) => {
+        const isOn = values.includes(option.value);
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="checkbox"
+            accessibilityLabel={option.label}
+            accessibilityState={{ checked: isOn }}
+            onPress={() => onChange(isOn ? values.filter((value) => value !== option.value) : [...values, option.value])}
+            style={[styles.choice, { backgroundColor: isOn ? colors.accent : colors.field }]}
+          >
+            <Text variant="label" color={isOn ? 'onAccent' : 'text'}>{isOn ? `✓ ${option.label}` : option.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Choices<T extends string>({ label, options, value, onChange }: {
   label: string;
   options: readonly { value: T; label: string }[];

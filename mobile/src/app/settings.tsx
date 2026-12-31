@@ -21,6 +21,11 @@ export default function SettingsScreen() {
         <Text variant="heading">Daily targets</Text>
         <Button label="Edit targets" variant="secondary" onPress={() => router.push('/targets')} />
       </Card>
+      <Card>
+        <Text variant="heading">Allergies and diet</Text>
+        <Text color="textMuted">Marks recipes that contain something you avoid.</Text>
+        <Button label="Edit allergies and diet" variant="secondary" onPress={() => router.push('/dietary')} />
+      </Card>
       {data ? <HealthCard isOn={data.isHealthOn} /> : null}
       <BackupCard />
       {data ? <RecipeSearchCard saved={data.recipeKey} /> : null}

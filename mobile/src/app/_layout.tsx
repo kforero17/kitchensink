@@ -61,6 +61,7 @@ export default function RootLayout() {
             <Stack.Screen name="pantry-item" options={{ title: 'Pantry item' }} />
             <Stack.Screen name="pantry-history" options={{ title: 'Pantry changes' }} />
             <Stack.Screen name="targets" options={{ title: 'Daily targets' }} />
+            <Stack.Screen name="dietary" options={{ title: 'Allergies and diet' }} />
             <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           </Stack>
         </DiarySelectionProvider>
