@@ -11,6 +11,8 @@ export type PageRecipe = {
   servings: number | null;
   ingredients: string[];
   steps: string[];
+  /** What the site files it under, such as "Dinner" or "Main Course". */
+  categories: string[];
   /** Nutrients for one serving as published, or `null` unless calories and all three macros are given. */
   nutrients: Nutrients | null;
 };
@@ -136,6 +138,7 @@ export function parseRecipePage(html: string): PageRecipe | null {
         totalMinutes: parseDuration(recipe.totalTime) ?? (partMinutes || null),
         servings: parseServings(recipe.recipeYield ?? recipe.yield),
         steps: parseSteps(recipe.recipeInstructions),
+        categories: toArray(recipe.recipeCategory).flatMap((category) => toText(category).split(',')).map((name) => name.trim()).filter(Boolean),
         nutrients: parseNutrients(recipe.nutrition),
       };
     }

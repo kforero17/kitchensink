@@ -147,6 +147,16 @@ const MIGRATIONS: readonly string[] = [
   -- Foods and texts a person has confirmed to be free of something they avoid.
   CREATE TABLE dietary_check (key TEXT NOT NULL, trait TEXT NOT NULL, PRIMARY KEY (key, trait));
   `,
+  `
+  -- portion is how much of it you will eat at this meal. leftover_of is the planned meal that is cooked for this one too.
+  -- A leftover meal is not cooked, so its servings equal its portion and cooked_change_id is the change that ate it.
+  ALTER TABLE plan_entry ADD COLUMN portion REAL CHECK (portion > 0);
+  ALTER TABLE plan_entry ADD COLUMN leftover_of TEXT REFERENCES plan_entry (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+  CREATE INDEX plan_entry_leftover_of ON plan_entry (leftover_of);
+
+  -- The meals a recipe suits, as a JSON list. NULL means it is worked out from the title.
+  ALTER TABLE recipe ADD COLUMN meals TEXT;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

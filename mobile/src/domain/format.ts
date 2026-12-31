@@ -14,6 +14,11 @@ export function formatQuantity(value: number): string {
   return String(Math.round(value * 100) / 100);
 }
 
+export function formatServings(value: number): string {
+  const quantity = formatQuantity(value);
+  return `${quantity} ${quantity === '1' ? 'serving' : 'servings'}`;
+}
+
 export function formatDay(date: LocalDate, today: LocalDate = toLocalDate(new Date())): string {
   if (date === today) return 'Today';
   if (date === addDays(today, -1)) return 'Yesterday';

@@ -20,6 +20,7 @@ export default function RecipeEditScreen() {
 
 const NEW_RECIPE = {
   sourceUrl: null, author: null, imageUrl: null, pageNutrients: null, pageServings: null, nutritionSource: 'ingredients',
+  meals: null,
 } as const;
 
 function RecipeForm({ original }: { original: Recipe | null }) {

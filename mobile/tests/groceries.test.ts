@@ -28,7 +28,7 @@ const newId = () => `id${nextId++}`;
 async function addRecipe(id: string, lines: string[], servings = 4) {
   await saveRecipe(databases.db, {
     id, title: id, sourceUrl: null, author: null, imageUrl: null, totalMinutes: null, servings, steps: [],
-    pageNutrients: null, pageServings: null, nutritionSource: 'ingredients', ingredients: await matchIngredients(databases, lines),
+    pageNutrients: null, pageServings: null, nutritionSource: 'ingredients', meals: null, ingredients: await matchIngredients(databases, lines),
   });
 }
 const plan = (recipeId: string, servings = 4, date = TODAY) => (

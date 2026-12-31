@@ -5,7 +5,7 @@ import { EMPTY_AMOUNT } from '@/domain/stock';
 import type { Database } from './database';
 import { insertLogEntry, type MealSlot } from './diary';
 import { archiveFood, saveFood } from './foods';
-import { recordChange, requireLot, type Storage } from './pantry';
+import { getLot, recordChange, requireLot, type Lot, type Storage } from './pantry';
 
 /** `id` is for the new diary entry. */
 export type EatenMeal = { id: string; localDate: LocalDate; slot: MealSlot; servings: number };
@@ -35,15 +35,17 @@ async function insertLeftoverLot(db: Database, lotId: string, recipe: Recipe): P
   );
 }
 
+async function requireOpenMeal(db: Database, planEntryId: string, message: string): Promise<void> {
+  const planned = await db.getFirstAsync<{ cooked_change_id: number | null }>(
+    'SELECT cooked_change_id FROM plan_entry WHERE id = ?', [planEntryId],
+  );
+  if (planned && planned.cooked_change_id !== null) throw new Error(message);
+}
+
 /** Takes the ingredients, stores the leftovers and logs what was eaten, as one change that is undone as a whole. */
 export async function cookRecipe(db: Database, { recipe, uses, eaten, leftovers, planEntryId }: CookedMeal): Promise<void> {
   await db.withTransactionAsync(async () => {
-    if (planEntryId !== null) {
-      const planned = await db.getFirstAsync<{ cooked_change_id: number | null }>(
-        'SELECT cooked_change_id FROM plan_entry WHERE id = ?', [planEntryId],
-      );
-      if (planned && planned.cooked_change_id !== null) throw new Error('This meal is already cooked.');
-    }
+    if (planEntryId !== null) await requireOpenMeal(db, planEntryId, 'This meal is already cooked.');
     const events: Parameters<typeof recordChange>[2][number][] = [];
     for (const { lotId, amount } of uses) {
       const { stock } = await requireLot(db, lotId);
@@ -65,14 +67,31 @@ export async function cookRecipe(db: Database, { recipe, uses, eaten, leftovers,
   });
 }
 
-/** Logs all that was eaten, even when the pantry knew about less. */
-export async function eatLeftover(db: Database, lotId: string, { servings, ...entry }: EatenMeal): Promise<void> {
+/** The leftovers stored when a planned meal was cooked, or `null` when there were none or they are gone. */
+export async function findLeftoverLot(db: Database, planEntryId: string): Promise<Lot | null> {
+  const row = await db.getFirstAsync<{ lot_id: string }>(
+    `SELECT e.lot_id FROM plan_entry p
+     JOIN inventory_event e ON e.change_id = p.cooked_change_id
+     JOIN inventory_lot l ON l.id = e.lot_id AND l.is_leftover = 1
+     WHERE p.id = ?`,
+    [planEntryId],
+  );
+  const lot = row && await getLot(db, row.lot_id);
+  return lot && lot.stock >= EMPTY_AMOUNT ? lot : null;
+}
+
+/** Logs all that was eaten, even when the pantry knew about less. `planEntryId` is the planned meal this was. */
+export async function eatLeftover(
+  db: Database, lotId: string, { servings, ...entry }: EatenMeal, planEntryId: string | null = null,
+): Promise<void> {
   await db.withTransactionAsync(async () => {
+    if (planEntryId !== null) await requireOpenMeal(db, planEntryId, 'This meal is already eaten.');
     const { name, food, unit, stock, isLeftover } = await requireLot(db, lotId);
     if (!isLeftover) throw new Error('Only leftovers can be logged from the pantry.');
     if (stock < EMPTY_AMOUNT) throw new Error('None of this item is left.');
     const changeId = await recordChange(db, 'eat', [{ lotId, amount: -Math.min(servings * unit.amount, stock) }]);
     const nutrients = scaleNutrients(food.nutrientsPer100, (servings * unit.amount) / 100);
     await insertLogEntry(db, { ...entry, foodId: null, name, quantity: servings, unit: unit.label, nutrients }, changeId);
+    if (planEntryId !== null) await db.runAsync('UPDATE plan_entry SET cooked_change_id = ? WHERE id = ?', [changeId, planEntryId]);
   });
 }

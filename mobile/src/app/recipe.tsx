@@ -5,14 +5,15 @@ import { useCallback, useState } from 'react';
 import { Alert, Image, Linking, StyleSheet, View } from 'react-native';
 
 import { DietaryCard } from '@/components/dietary-card';
-import { DayPicker, MacroBars, SlotPicker } from '@/components/diary';
-import { Button, Card, Choices, Field, ListRow, Notice, Row, Screen, Text } from '@/components/ui';
+import { DayPicker, MacroBars, SLOT_OPTIONS, SlotPicker } from '@/components/diary';
+import { Button, Card, Choices, Field, ListRow, Notice, Row, Screen, Text, Toggles } from '@/components/ui';
 import { useAction } from '@/components/use-action';
 import { MEAL_LABELS } from '@/db/diary';
-import { deleteRecipe, getRecipe, logRecipe, setNutritionSource } from '@/db/recipes';
+import { deleteRecipe, getRecipe, logRecipe, setNutritionSource, setRecipeMeals } from '@/db/recipes';
 import { hasCalorieMismatch } from '@/domain/checks';
 import { formatAmount, formatDay, formatQuantity, parseAmount } from '@/domain/format';
 import { scaleNutrients } from '@/domain/nutrients';
+import { recipeMeals } from '@/domain/recipe-meals';
 import { ingredientNutrients, ingredientStatus, servingNutrition, type Recipe, type RecipeIngredient } from '@/domain/recipe-nutrition';
 import { useData, useQuery } from '@/providers/data-provider';
 import { useDiarySelection } from '@/providers/diary-selection-provider';
@@ -76,6 +77,7 @@ function RecipeDetails({ recipe, planEntryId }: { recipe: Recipe; planEntryId?: 
         <Button label="Plan this recipe" variant="secondary"
           onPress={() => router.push({ pathname: '/plan-entry', params: { recipeId: recipe.id } })} />
       )}
+      <MealsCard recipe={recipe} />
       <Card>
         <Text variant="heading">Ingredients</Text>
         {recipe.ingredients.map((ingredient, position) => (
@@ -99,6 +101,20 @@ function RecipeDetails({ recipe, planEntryId }: { recipe: Recipe; planEntryId?: 
       <Button label="Edit recipe" variant="secondary" onPress={edit} />
       <Button label="Delete recipe" variant="danger" disabled={isBusy} onPress={confirmDelete} />
     </Screen>
+  );
+}
+
+function MealsCard({ recipe }: { recipe: Recipe }) {
+  const { write } = useData();
+  const { error, run } = useAction();
+  return (
+    <Card>
+      <Text variant="heading">Suits</Text>
+      <Toggles label="Suits" options={SLOT_OPTIONS} values={recipeMeals(recipe)}
+        onChange={(meals) => run(() => write((db) => setRecipeMeals(db, recipe.id, meals)))} />
+      <Text variant="caption" color="textMuted">Automatic plans use it for these meals only.</Text>
+      {error ? <Notice>{error}</Notice> : null}
+    </Card>
   );
 }
 

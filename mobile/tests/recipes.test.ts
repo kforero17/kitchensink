@@ -27,7 +27,7 @@ beforeEach(async () => {
   databases = { db: await openTestDatabase(), usda };
   const recipe: Recipe = {
     id: 'r1', title: 'Pancakes', sourceUrl: URL_, author: null, imageUrl: null, totalMinutes: 20, servings: 4, steps: ['Mix.', 'Fry.'],
-    pageNutrients: { ...emptyNutrients(), kcal: 200, protein: 8, carbs: 30, fat: 5 }, pageServings: 4, nutritionSource: 'page',
+    pageNutrients: { ...emptyNutrients(), kcal: 200, protein: 8, carbs: 30, fat: 5 }, pageServings: 4, nutritionSource: 'page', meals: null,
     ingredients: await matchIngredients(databases, LINES),
   };
   await saveRecipe(databases.db, recipe);

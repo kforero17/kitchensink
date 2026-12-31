@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import { MEAL_LABELS } from '@/db/diary';
 import { listPlan } from '@/db/plan';
 import { addDays, toLocalDate } from '@/domain/dates';
-import { formatDay, formatQuantity } from '@/domain/format';
+import { formatDay, formatQuantity, formatServings } from '@/domain/format';
 import { useQuery } from '@/providers/data-provider';
 import { Button, Card, ListRow, Notice, Row, Text } from './ui';
 
@@ -19,6 +19,7 @@ export function MealPlan() {
 
   return (
     <>
+      <Button label="Plan my week" onPress={() => router.push('/plan-week')} />
       {error ? <Notice>{`Couldn’t load your plan: ${error}`}</Notice> : null}
       {entries ? days.map((date) => {
         const day = formatDay(date, today);
@@ -29,9 +30,11 @@ export function MealPlan() {
               <Button label="Add" accessibilityLabel={`Plan a meal for ${day}`} variant="plain"
                 onPress={() => router.push({ pathname: '/plan-entry', params: { date } })} />
             </Row>
-            {entries.filter((entry) => entry.date === date).map(({ id, slot, servings, recipe, cookedChangeId }) => (
-              <ListRow key={id} title={recipe.title} detail={MEAL_LABELS[slot]} 
-                value={cookedChangeId === null ? `Makes ${formatQuantity(servings)}` : 'Cooked'}
+            {entries.filter((entry) => entry.date === date).map(({ id, slot, servings, portion, recipe, leftoverOf, cookedChangeId }) => (
+              <ListRow key={id} title={recipe.title}
+                detail={[MEAL_LABELS[slot], portion && `eat ${formatServings(portion)}`].filter(Boolean).join(' · ')}
+                value={leftoverOf ? (cookedChangeId === null ? 'Leftovers' : 'Eaten')
+                  : cookedChangeId === null ? `Makes ${formatQuantity(servings)}` : 'Cooked'}
                 onPress={() => router.push({ pathname: '/plan-entry', params: { id } })} />
             ))}
           </Card>

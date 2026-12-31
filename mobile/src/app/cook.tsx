@@ -36,6 +36,7 @@ export default function CookScreen() {
   if (!data) return <Screen>{null}</Screen>;
   const { entry, recipe, lots } = data;
   if (!recipe) return <Screen><Notice>This meal no longer exists.</Notice></Screen>;
+  if (entry && entry.leftoverOf !== null) return <Screen><Notice>This meal is leftovers, so there is nothing to cook.</Notice></Screen>;
   if (entry && entry.cookedChangeId !== null) return <Screen><Notice>You already cooked this meal.</Notice></Screen>;
   if (recipe.servings === null) {
     return (
@@ -60,7 +61,7 @@ function CookForm({ recipe, recipeServings, entry, lots }: {
   const today = toLocalDate(new Date());
   const planned = entry?.servings ?? recipeServings;
   const [madeText, setMadeText] = useState(formatQuantity(planned));
-  const [eatenText, setEatenText] = useState(formatQuantity(Math.min(1, planned)));
+  const [eatenText, setEatenText] = useState(formatQuantity(entry?.portion ?? Math.min(1, planned)));
   const [typedLeftText, setTypedLeftText] = useState<string | null>(null);
   // A meal planned for a later day but cooked now is logged today.
   const [date, setDate] = useState(entry ? (entry.date < today ? entry.date : today) : selection.date);

@@ -43,6 +43,12 @@ describe('reading a recipe page', () => {
     expect(parseRecipePage(page({ ...recipe, nutrition: zeros }))?.nutrients).toBeNull();
   });
 
+  it('reads categories given as a list or as one text', () => {
+    expect(parseRecipePage(page({ ...recipe, recipeCategory: ['Dinner', 'Main &amp; Side'] }))?.categories).toEqual(['Dinner', 'Main & Side']);
+    expect(parseRecipePage(page({ ...recipe, recipeCategory: 'Lunch, Dinner' }))?.categories).toEqual(['Lunch', 'Dinner']);
+    expect(parseRecipePage(page(recipe))?.categories).toEqual([]);
+  });
+
   it('returns null without a recipe', () => {
     expect(parseRecipePage('<html>Just a moment...</html>')).toBeNull();
     expect(parseRecipePage(page({ '@type': 'Article', name: 'News' }))).toBeNull();

@@ -11,7 +11,7 @@ import { matchIngredient, rememberFood, type FoodDatabases, type MatchSource } f
 type RecipeRow = {
   id: string; title: string; source_url: string | null; author: string | null; image_url: string | null;
   total_minutes: number | null; servings: number | null; steps: string; page_nutrients: string | null;
-  page_servings: number | null; nutrition_source: NutritionSource;
+  page_servings: number | null; nutrition_source: NutritionSource; meals: string | null;
 };
 type IngredientRow = {
   recipe_id: string; position: number; text: string; food_id: string | null; amount: number | null; match: MatchSource;
@@ -33,7 +33,7 @@ async function loadRecipes(databases: FoodDatabases, rows: RecipeRow[]): Promise
     id: row.id, title: row.title, sourceUrl: row.source_url, author: row.author, imageUrl: row.image_url,
     totalMinutes: row.total_minutes, servings: row.servings, steps: JSON.parse(row.steps),
     pageNutrients: row.page_nutrients ? JSON.parse(row.page_nutrients) : null, pageServings: row.page_servings,
-    nutritionSource: row.nutrition_source,
+    nutritionSource: row.nutrition_source, meals: row.meals ? JSON.parse(row.meals) : null,
     ingredients: lines.filter((line) => line.recipe_id === row.id).map((line) => ({
       text: line.text, amount: line.amount, source: line.match,
       food: line.food_id === null ? null : (foods.get(line.food_id) ?? null),
@@ -76,15 +76,16 @@ export async function saveRecipe(db: Database, recipe: Recipe): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
       `INSERT INTO recipe (id, title, source_url, author, image_url, total_minutes, servings, steps, page_nutrients,
-         page_servings, nutrition_source, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         page_servings, nutrition_source, meals, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          title = excluded.title, total_minutes = excluded.total_minutes, servings = excluded.servings,
-         steps = excluded.steps, nutrition_source = excluded.nutrition_source`,
+         steps = excluded.steps, nutrition_source = excluded.nutrition_source,
+         meals = excluded.meals`,
       [
         recipe.id, recipe.title, recipe.sourceUrl, recipe.author, recipe.imageUrl, recipe.totalMinutes, recipe.servings,
         JSON.stringify(recipe.steps), recipe.pageNutrients && JSON.stringify(recipe.pageNutrients), recipe.pageServings,
-        recipe.nutritionSource, new Date().toISOString(),
+        recipe.nutritionSource, recipe.meals && JSON.stringify(recipe.meals), new Date().toISOString(),
       ],
     );
     await db.runAsync('DELETE FROM recipe_ingredient WHERE recipe_id = ?', [recipe.id]);
@@ -116,6 +117,10 @@ export async function skipIngredient(db: Database, recipeId: string, position: n
 
 export async function setNutritionSource(db: Database, id: string, source: NutritionSource): Promise<void> {
   await db.runAsync('UPDATE recipe SET nutrition_source = ? WHERE id = ?', [source, id]);
+}
+
+export async function setRecipeMeals(db: Database, id: string, meals: readonly MealSlot[]): Promise<void> {
+  await db.runAsync('UPDATE recipe SET meals = ? WHERE id = ?', [JSON.stringify(meals), id]);
 }
 
 /** Past diary entries keep their own copy of the name and nutrients. */
