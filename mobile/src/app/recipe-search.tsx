@@ -5,7 +5,7 @@ import { Button, Card, Choices, Field, ListRow, Notice, Screen, Text } from '@/c
 import { useAction } from '@/components/use-action';
 import { useImportRecipe } from '@/components/use-import-recipe';
 import { formatAmount } from '@/domain/format';
-import { RECIPE_FILTERS, type RecipeFilter, type RecipeResult } from '@/domain/recipe-results';
+import { RECIPE_FILTERS, recipeSearchParameters, type RecipeFilter, type RecipeResult } from '@/domain/recipe-results';
 import { getRecipeSearchKey, searchRecipes } from '@/services/recipe-search';
 
 function ResultRow({ result, onPress }: { result: RecipeResult; onPress: () => void }) {
@@ -36,7 +36,7 @@ export default function RecipeSearchScreen() {
     if (!query) return;
     const key = await getRecipeSearchKey();
     setNeedsKey(key === null);
-    if (key !== null) setResults(await searchRecipes(key, query, filter));
+    if (key !== null) setResults(await searchRecipes(key, recipeSearchParameters(query, filter)));
   });
 
   const add = ({ title, url }: RecipeResult) => run(async () => {

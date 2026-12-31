@@ -51,6 +51,14 @@ describe('what an ingredient contains', () => {
       checkRecipe(recipe({ lines: [name] }), allergyTo('sesame'), []).findings.some((finding) => finding.kind === 'unknown'));
     expect(unknown).toEqual([]);
   });
+
+  it('reads past notes about swaps, but not past the food that is swapped in', () => {
+    const status = (line: string) => checkRecipe(recipe({ lines: [line] }), allergyTo('soy'), []).status;
+    expect(status('1 cup broccoli, or sub green bell pepper')).toBe('fits');
+    expect(status('1 cup broccoli, or sub edamame')).toBe('blocked');
+    expect(status('1 cup broccoli, or sub zorb')).toBe('uncertain');
+    expect(status('Check label')).toBe('uncertain');
+  });
 });
 
 describe('checking a recipe', () => {

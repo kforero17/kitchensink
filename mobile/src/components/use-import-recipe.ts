@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback } from 'react';
 
 import { findRecipeIdByUrl, matchIngredients, saveRecipe } from '@/db/recipes';
-import { mealsFromCategories } from '@/domain/recipe-meals';
+import { recipeFromPage } from '@/domain/recipe-page';
 import { useData } from '@/providers/data-provider';
 import { fetchRecipe, findRecipeUrl } from '@/services/recipe-import';
 
@@ -18,11 +18,7 @@ export function useImportRecipe(): (link: string) => Promise<string> {
     const page = await fetchRecipe(url);
     const id = randomUUID();
     const ingredients = await matchIngredients({ db, usda }, page.ingredients);
-    await write((database) => saveRecipe(database, {
-      id, title: page.title, sourceUrl: url, author: page.author, imageUrl: page.imageUrl, totalMinutes: page.totalMinutes,
-      servings: page.servings, steps: page.steps, pageNutrients: page.nutrients, pageServings: page.servings,
-      nutritionSource: page.nutrients ? 'page' : 'ingredients', meals: mealsFromCategories(page.categories), ingredients,
-    }));
+    await write((database) => saveRecipe(database, recipeFromPage(page, { id, url, ingredients })));
     return id;
   }, [db, usda, write]);
 }

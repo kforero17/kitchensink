@@ -1,5 +1,7 @@
 import { htmlToLines, htmlToText } from './html-text';
 import { emptyNutrients, type NutrientKey, type Nutrients } from './nutrients';
+import { mealsFromCategories } from './recipe-meals';
+import type { Recipe } from './recipe-nutrition';
 import { parseUnit } from './units';
 
 export type PageRecipe = {
@@ -144,4 +146,13 @@ export function parseRecipePage(html: string): PageRecipe | null {
     }
   }
   return null;
+}
+
+/** A page recipe ready to save. `meals` is `null` when the page doesn't say which meal it is. */
+export function recipeFromPage(page: PageRecipe, { id, url, ingredients }: { id: string; url: string; ingredients: Recipe['ingredients'] }): Recipe {
+  return {
+    id, title: page.title, sourceUrl: url, author: page.author, imageUrl: page.imageUrl, totalMinutes: page.totalMinutes,
+    servings: page.servings, steps: page.steps, pageNutrients: page.nutrients, pageServings: page.servings,
+    nutritionSource: page.nutrients ? 'page' : 'ingredients', meals: mealsFromCategories(page.categories), ingredients,
+  };
 }
