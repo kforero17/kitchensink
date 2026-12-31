@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
 import {
-  parseRecipeResults, recipeSearchError, recipeSearchParameters, type RecipeFilter, type RecipeResult,
+  parseRecipeResults, recipeSearchError, type RecipeResult,
 } from '@/domain/recipe-results';
 
 const SEARCH_URL = 'https://api.tinyplates.dev/search';
@@ -19,8 +19,8 @@ export async function saveRecipeSearchKey(key: string): Promise<void> {
 }
 
 /** Each call uses one of the plan's daily requests. */
-export async function searchRecipes(key: string, query: string, filter: RecipeFilter): Promise<RecipeResult[]> {
-  const response = await fetch(`${SEARCH_URL}?${recipeSearchParameters(query, filter)}`, {
+export async function searchRecipes(key: string, parameters: URLSearchParams): Promise<RecipeResult[]> {
+  const response = await fetch(`${SEARCH_URL}?${parameters}`, {
     headers: { Authorization: `Bearer ${key}` },
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });

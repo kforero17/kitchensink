@@ -26,12 +26,13 @@ const FILTER_PARAMETERS: Record<RecipeFilter, Record<string, string>> = {
   vegetarian: { diet: 'vegetarian' },
 };
 
+export const RESULT_FIELDS = 'title,url,publisher,times,nutrition';
 const RESULT_LIMIT = 30;
 const SECONDS_PER_MINUTE = 60;
 
 export function recipeSearchParameters(query: string, filter: RecipeFilter): URLSearchParams {
   return new URLSearchParams({
-    query, language: 'en', limit: String(RESULT_LIMIT), fields: 'title,url,publisher,times,nutrition', ...FILTER_PARAMETERS[filter],
+    query, language: 'en', limit: String(RESULT_LIMIT), fields: RESULT_FIELDS, ...FILTER_PARAMETERS[filter],
   });
 }
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { DayStepper, MacroBars, SLOT_OPTIONS } from '@/components/diary';
@@ -16,6 +16,7 @@ import { emptyNutrients } from '@/domain/nutrients';
 import {
   findCandidates, suggestPlan, type DayTotal, type Exclusion, type PlanSettings, type SuggestedMeal, type SuggestedPlan,
 } from '@/domain/planner';
+import { describeNeeds, findNeeds } from '@/domain/recipe-needs';
 import type { Recipe } from '@/domain/recipe-nutrition';
 import type { DailyTarget } from '@/domain/targets';
 import { useData, useQuery } from '@/providers/data-provider';
@@ -64,16 +65,22 @@ function PlanWeek({ data, target, today }: { data: PlanningData; target: DailyTa
     setSettings((current) => ({ ...current, ...change }));
     setLatest(null);
   };
+  const { candidates, excluded } = useMemo(() => findCandidates({
+    recipes: data.recipes, rules: data.profile.rules, checks: data.profile.checks, lots: data.lots, settings, start, today,
+  }), [data, settings, start, today]);
+  const shortage = describeNeeds(findNeeds(candidates, settings, start));
   const suggest = (seed: number) => {
     const replaced = isReplacing ? findReplaceable(data.planned, settings, start) : [];
-    const { candidates, excluded } = findCandidates({
-      recipes: data.recipes, rules: data.profile.rules, checks: data.profile.checks, lots: data.lots, settings, start, today,
-    });
     const plan = suggestPlan({
       candidates, settings, start, target, fixed: findFixedMeals(data, replaced, today), recentRecipeIds: data.recentRecipeIds, seed,
     });
     setLatest({ data, plan, excluded, replacedIds: replaced.map(({ id }) => id), seed });
   };
+  // The next screen reads the saved settings.
+  const fill = () => run(async () => {
+    await write((db) => savePlanSettings(db, settings));
+    router.push({ pathname: '/recipe-fill', params: { start } });
+  });
   const save = ({ plan, replacedIds }: Suggestion) => run(async () => {
     await write(async (db) => {
       await savePlanSettings(db, settings);
@@ -100,6 +107,13 @@ function PlanWeek({ data, target, today }: { data: PlanningData; target: DailyTa
         <Toggles label="Planned meals" options={REPLACE_OPTIONS} values={isReplacing ? ['replace'] : []}
           onChange={(values) => { setIsReplacing(values.length > 0); setLatest(null); }} />
       </Card>
+      {shortage ? (
+        <Card>
+          <Text>{shortage}</Text>
+          <Button label="Find more recipes" variant="secondary" disabled={isBusy} onPress={fill} />
+        </Card>
+      ) : null}
+      {error ? <Notice>{error}</Notice> : null}
       {suggestion ? null : (
         <Button label="Suggest a plan" disabled={settings.slots.length === 0} onPress={() => suggest(0)} />
       )}
@@ -109,7 +123,6 @@ function PlanWeek({ data, target, today }: { data: PlanningData; target: DailyTa
           {suggestion.plan.days.map((day) => (
             <DayCard key={day.date} day={day} today={today} target={target} meals={suggestion.plan.meals.filter(({ date }) => date === day.date)} />
           ))}
-          {error ? <Notice>{error}</Notice> : null}
           {suggestion.plan.meals.length > 0 ? (
             <>
               <Button label="Save plan" disabled={isBusy} onPress={() => save(suggestion)} />
@@ -150,7 +163,6 @@ function PlanProblems({ suggestion: { plan, excluded } }: { suggestion: Suggesti
           onPress={() => router.push({ pathname: '/recipe', params: { id: recipe.id } })} />
       ))}
       {fixes.length > FIXES_SHOWN ? <Text variant="caption" color="textMuted">{`And ${fixes.length - FIXES_SHOWN} more.`}</Text> : null}
-      <Button label="Find recipes" variant="secondary" onPress={() => router.push('/recipe-search')} />
     </Card>
   );
 }
