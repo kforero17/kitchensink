@@ -6,7 +6,7 @@ import { Button, Card, Field, Notice, Screen, Text } from '@/components/ui';
 import { useAction } from '@/components/use-action';
 import { useData, useQuery } from '@/providers/data-provider';
 import { exportBackup, pickAndRestoreBackup } from '@/services/backup-files';
-import { getServerConfig, saveServerConfig, type ServerConfig } from '@/services/branded-search';
+import { getServerConfig, saveServerConfig, type ServerConfig } from '@/services/server';
 import { getRecipeSearchKey, saveRecipeSearchKey } from '@/services/recipe-search';
 import { disableHealth, enableHealth, isHealthAvailable, isHealthEnabled } from '@/services/health';
 
@@ -113,8 +113,8 @@ function ServerCard({ saved }: { saved: ServerConfig | null }) {
   const [isSaved, setIsSaved] = useState(false);
   return (
     <Card>
-      <Text variant="heading">Food server (optional)</Text>
-      <Text color="textMuted">Adds branded food search. Everything else works without it.</Text>
+      <Text variant="heading">Your server (optional)</Text>
+      <Text color="textMuted">Lets Claude plan your week, and adds branded food search. Everything else works without it.</Text>
       <Field label="Address" value={url} onChangeText={setUrl} placeholder="https://" autoCapitalize="none"
         autoCorrect={false} keyboardType="url" />
       <Field label="Device token" value={token} onChangeText={setToken} secureTextEntry autoCapitalize="none" />

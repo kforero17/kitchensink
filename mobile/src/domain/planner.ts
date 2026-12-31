@@ -293,38 +293,111 @@ function readDay(date: LocalDate, slots: readonly MealSlot[], fixed: readonly Fi
   };
 }
 
-const MAX_PASSES = 6;
+type Prepared = {
+  days: Day[];
+  /** Each group is one cooking. */
+  groups: MealTime[][];
+  shortlists: Map<MealSlot, Candidate[]>;
+  ownCost: (candidate: Candidate) => number;
+};
 
-/**
- * Chooses a recipe for each cooking and a portion for each meal. It fills the plan in order, then keeps swapping one
- * recipe at a time while that makes the whole plan better.
- */
-export function suggestPlan({ candidates, settings, start, target, fixed, recentRecipeIds, seed }: PlanInput): SuggestedPlan {
+function preparePlan({ candidates, settings, start, target, fixed, recentRecipeIds, seed }: PlanInput): Prepared {
   const days = Array.from({ length: settings.days }, (_, i) => readDay(addDays(start, i), settings.slots, fixed));
   const groups = groupMeals(days.flatMap(({ date, open }) => open.map((slot) => ({ date, slot }))), settings.mealsPerCooking);
   const ownCosts = new Map(candidates.map(({ recipe: { id } }) => [
     id, (recentRecipeIds.has(id) ? RECENT_COST : 0) + JITTER_COST * jitter(id, seed),
   ]));
   const ownCost = ({ recipe }: Candidate) => ownCosts.get(recipe.id) ?? 0;
-  const bySlot = new Map(MEAL_SLOTS.map((slot) => [
+  const shortlists = new Map(MEAL_SLOTS.map((slot) => [
     slot, shortlist(candidates.filter(({ meals }) => meals.includes(slot)), target, ownCost),
   ]));
+  return { days, groups, shortlists, ownCost };
+}
 
-  const chosen: (Candidate | null)[] = groups.map(() => null);
+type Choices = readonly (Candidate | null)[];
+
+/** Solves days for whatever is in `chosen` at the time, remembering the ones it has seen. */
+function createSolver({ days, groups }: Prepared, chosen: Choices, target: DailyTarget): (date: LocalDate) => DaySolution {
+  const daysByDate = new Map(days.map((day) => [day.date, day]));
   const groupIndexes = new Map(groups.flatMap((group, i) => group.map(({ date, slot }) => [`${date} ${slot}`, i] as const)));
   const solutions = new Map<string, DaySolution>();
-  const solve = (day: Day): DaySolution => {
-    const choices = day.open.map((slot) => chosen[groupIndexes.get(`${day.date} ${slot}`)!]);
-    const key = [day.date, ...choices.map((choice) => choice?.recipe.id ?? '')].join('|');
+  return (date) => {
+    const day = daysByDate.get(date)!;
+    const choices = day.open.map((slot) => chosen[groupIndexes.get(`${date} ${slot}`)!]);
+    const key = [date, ...choices.map((choice) => choice?.recipe.id ?? '')].join('|');
     const known = solutions.get(key);
     if (known) return known;
     const solution = solveDay(day, choices, target);
     solutions.set(key, solution);
     return solution;
   };
+}
+
+/** Sets the portions for the chosen recipes and adds up each day. */
+function buildPlan(prepared: Prepared, chosen: Choices, target: DailyTarget): SuggestedPlan {
+  const { days, groups } = prepared;
+  const solve = createSolver(prepared, chosen, target);
+  const portionAt = ({ date, slot }: MealTime) => {
+    const day = days.find((option) => option.date === date)!;
+    return solve(date).portions[day.open.indexOf(slot)];
+  };
+  const meals: SuggestedMeal[] = [];
+  groups.forEach((group, i) => {
+    const choice = chosen[i];
+    if (!choice) return;
+    const cookedAt = meals.length;
+    const portions = group.map(portionAt);
+    group.forEach((meal, position) => meals.push({
+      ...meal, recipe: choice.recipe, portion: portions[position],
+      servings: position === 0 ? portions.reduce((sum, portion) => sum + portion, 0) : portions[position],
+      leftoverOf: position === 0 ? null : cookedAt,
+    }));
+  });
+  const perServing = new Map(chosen.flatMap((choice) => (choice ? [[choice.recipe.id, choice.perServing] as const] : [])));
+  const mealsByDate = groupBy(meals, (meal) => meal.date);
+  return {
+    meals,
+    unfilled: groups.filter((_, i) => !chosen[i]).flat(),
+    days: days.map(({ date, known, open, reservedShare }) => {
+      const planned = mealsByDate.get(date) ?? [];
+      const unfilledShare = open.filter((slot) => !planned.some((meal) => meal.slot === slot)).reduce((sum, slot) => sum + SLOT_SHARE[slot], 0);
+      return {
+        date, openKcal: (reservedShare + unfilledShare) * target.kcal,
+        total: planned.reduce((sum, { recipe, portion }) => combine(sum, perServing.get(recipe.id)!, portion), known),
+      };
+    }),
+  };
+}
+
+/** One cooking to choose a recipe for, and the recipes that suit it. */
+export type Cooking = { meals: readonly MealTime[]; options: readonly Candidate[] };
+
+/** What there is to choose, for a chooser other than `suggestPlan`. */
+export function listCookings(input: PlanInput): Cooking[] {
+  const { groups, shortlists } = preparePlan(input);
+  return groups.map((meals) => ({ meals, options: shortlists.get(meals[0].slot) ?? [] }));
+}
+
+/** Makes a plan from a recipe for each of `listCookings`, in the same order. */
+export function planFromChoices(input: PlanInput, chosen: Choices): SuggestedPlan {
+  return buildPlan(preparePlan(input), chosen, input.target);
+}
+
+const MAX_PASSES = 6;
+
+/**
+ * Chooses a recipe for each cooking and a portion for each meal. It fills the plan in order, then keeps swapping one
+ * recipe at a time while that makes the whole plan better.
+ */
+export function suggestPlan(input: PlanInput): SuggestedPlan {
+  const { target } = input;
+  const prepared = preparePlan(input);
+  const { days, groups, shortlists, ownCost } = prepared;
+  const chosen: (Candidate | null)[] = groups.map(() => null);
+  const solve = createSolver(prepared, chosen, target);
 
   const planCost = () => {
-    let cost = days.reduce((sum, day) => sum + solve(day).cost, 0);
+    let cost = days.reduce((sum, day) => sum + solve(day.date).cost, 0);
     const recipeIds = new Set<string>();
     const mainFoods = new Set<string>();
     const usedUp = new Map<string, number>();
@@ -350,7 +423,7 @@ export function suggestPlan({ candidates, settings, start, target, fixed, recent
     let best = before;
     let bestCost = before ? planCost() : Infinity;
     // Leftovers of a main dish suit both lunch and dinner, so only the first meal decides what fits.
-    for (const candidate of bySlot.get(groups[index][0].slot) ?? []) {
+    for (const candidate of shortlists.get(groups[index][0].slot) ?? []) {
       chosen[index] = candidate;
       const cost = planCost();
       if (cost < bestCost - 1e-9) {
@@ -366,34 +439,5 @@ export function suggestPlan({ candidates, settings, start, target, fixed, recent
     if (!changes.includes(true)) break;
   }
 
-  const portionAt = ({ date, slot }: MealTime) => {
-    const day = days.find((option) => option.date === date)!;
-    return solve(day).portions[day.open.indexOf(slot)];
-  };
-  const meals: SuggestedMeal[] = [];
-  groups.forEach((group, i) => {
-    const choice = chosen[i];
-    if (!choice) return;
-    const cookedAt = meals.length;
-    const portions = group.map(portionAt);
-    group.forEach((meal, position) => meals.push({
-      ...meal, recipe: choice.recipe, portion: portions[position],
-      servings: position === 0 ? portions.reduce((sum, portion) => sum + portion, 0) : portions[position],
-      leftoverOf: position === 0 ? null : cookedAt,
-    }));
-  });
-  const perServing = new Map(candidates.map((candidate) => [candidate.recipe.id, candidate.perServing]));
-  const mealsByDate = groupBy(meals, (meal) => meal.date);
-  return {
-    meals,
-    unfilled: groups.filter((_, i) => !chosen[i]).flat(),
-    days: days.map(({ date, known, open, reservedShare }) => {
-      const planned = mealsByDate.get(date) ?? [];
-      const unfilledShare = open.filter((slot) => !planned.some((meal) => meal.slot === slot)).reduce((sum, slot) => sum + SLOT_SHARE[slot], 0);
-      return {
-        date, openKcal: (reservedShare + unfilledShare) * target.kcal,
-        total: planned.reduce((sum, { recipe, portion }) => combine(sum, perServing.get(recipe.id)!, portion), known),
-      };
-    }),
-  };
+  return buildPlan(prepared, chosen, target);
 }
