@@ -1,25 +1,28 @@
 import { randomUUID } from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { DayStepper, MacroBars, SLOT_OPTIONS } from '@/components/diary';
-import { Button, Card, Choices, ListRow, Notice, Screen, Text, Toggles } from '@/components/ui';
+import { Button, Card, Choices, Field, ListRow, Notice, Screen, Text, Toggles } from '@/components/ui';
 import { useAction } from '@/components/use-action';
 import { MEAL_LABELS, MEAL_SLOTS } from '@/db/diary';
 import { saveSuggestedPlan } from '@/db/plan';
 import { findFixedMeals, findReplaceable, loadPlanningData, savePlanSettings, type PlanningData } from '@/db/planning';
 import { addDays, toLocalDate, type LocalDate } from '@/domain/dates';
 import { formatAmount, formatDay, formatServings } from '@/domain/format';
+import { MAX_WISHES_LENGTH } from '@/domain/meal-request';
 import { emptyNutrients } from '@/domain/nutrients';
 import {
-  findCandidates, suggestPlan, type DayTotal, type Exclusion, type PlanSettings, type SuggestedMeal, type SuggestedPlan,
+  findCandidates, suggestPlan, type DayTotal, type Exclusion, type PlanInput, type PlanSettings, type SuggestedMeal,
 } from '@/domain/planner';
 import { describeNeeds, findNeeds } from '@/domain/recipe-needs';
 import type { Recipe } from '@/domain/recipe-nutrition';
 import type { DailyTarget } from '@/domain/targets';
 import { useData, useQuery } from '@/providers/data-provider';
+import { chooseOnServer, planWithClaude, type ClaudePlan } from '@/services/claude-plan';
+import { getServerConfig, type ServerConfig } from '@/services/server';
 import { spacing } from '@/theme';
 
 const DAY_OPTIONS = [3, 5, 7].map((days) => ({ value: String(days), label: `${days} days` }));
@@ -29,13 +32,16 @@ const COOKING_OPTIONS = [
 const TIME_OPTIONS = [
   { value: 'any', label: 'Any' }, { value: '30', label: '30 min' }, { value: '45', label: '45 min' }, { value: '60', label: '1 hour' },
 ] as const;
+/** By attempt. */
+const CLAUDE_LABELS: Record<number, string> = { 1: 'Claude is choosing…', 2: 'Claude is improving the plan…' };
 const REPLACE_OPTIONS = [{ value: 'replace', label: 'Replace meals already planned' }] as const;
 
 export default function PlanWeekScreen() {
   const today = toLocalDate(new Date());
   const { data, error } = useQuery(useCallback((databases) => loadPlanningData(databases, today), [today]));
+  const { data: connection } = useQuery(useCallback(async () => ({ server: await getServerConfig() }), []));
   if (error) return <Screen><Notice>{`Couldn’t load what the plan needs: ${error}`}</Notice></Screen>;
-  if (!data) return <Screen>{null}</Screen>;
+  if (!data || !connection) return <Screen>{null}</Screen>;
   if (!data.target) {
     return (
       <Screen>
@@ -46,36 +52,74 @@ export default function PlanWeekScreen() {
       </Screen>
     );
   }
-  return <PlanWeek data={data} target={data.target} today={today} />;
+  return <PlanWeek data={data} target={data.target} server={connection.server} today={today} />;
 }
 
-type Suggestion = { data: PlanningData; plan: SuggestedPlan; excluded: Map<Exclusion, Recipe[]>; replacedIds: string[]; seed: number };
+type Suggestion = ClaudePlan & {
+  data: PlanningData;
+  excluded: Map<Exclusion, Recipe[]>;
+  replacedIds: string[];
+  seed: number;
+};
 
-function PlanWeek({ data, target, today }: { data: PlanningData; target: DailyTarget; today: LocalDate }) {
+function PlanWeek({ data, target, server, today }: {
+  data: PlanningData;
+  target: DailyTarget;
+  server: ServerConfig | null;
+  today: LocalDate;
+}) {
   const { write } = useData();
   const { isBusy, error, run } = useAction();
   const [settings, setSettings] = useState(data.settings);
   const [start, setStart] = useState(() => addDays(today, 1));
   const [isReplacing, setIsReplacing] = useState(false);
   const [latest, setLatest] = useState<Suggestion | null>(null);
+  const [wishes, setWishes] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  // Goes up when the settings change or the screen closes, so that a plan Claude is still working on is dropped.
+  const version = useRef(0);
+  useEffect(() => () => {
+    version.current += 1;
+  }, []);
   // A suggestion made before something changed, such as an allergy, must not be saved.
   const suggestion = latest?.data === data ? latest : null;
 
+  const clear = () => {
+    version.current += 1;
+    setLatest(null);
+  };
   const update = (change: Partial<PlanSettings>) => {
     setSettings((current) => ({ ...current, ...change }));
-    setLatest(null);
+    clear();
   };
   const { candidates, excluded } = useMemo(() => findCandidates({
     recipes: data.recipes, rules: data.profile.rules, checks: data.profile.checks, lots: data.lots, settings, start, today,
   }), [data, settings, start, today]);
   const shortage = describeNeeds(findNeeds(candidates, settings, start));
-  const suggest = (seed: number) => {
+  const prepare = (seed: number) => {
     const replaced = isReplacing ? findReplaceable(data.planned, settings, start) : [];
-    const plan = suggestPlan({
+    const input: PlanInput = {
       candidates, settings, start, target, fixed: findFixedMeals(data, replaced, today), recentRecipeIds: data.recentRecipeIds, seed,
-    });
-    setLatest({ data, plan, excluded, replacedIds: replaced.map(({ id }) => id), seed });
+    };
+    return { input, details: { data, excluded, replacedIds: replaced.map(({ id }) => id), seed } };
   };
+  const suggest = (seed: number) => {
+    const { input, details } = prepare(seed);
+    setLatest({ ...details, plan: suggestPlan(input), summary: null, problem: null });
+  };
+  const suggestWithClaude = (config: ServerConfig, seed: number) => run(async () => {
+    const { input, details } = prepare(seed);
+    const startedAt = version.current;
+    const isCancelled = () => version.current !== startedAt;
+    try {
+      const result = await planWithClaude({
+        plan: input, lots: data.lots, wishes, turnedDownIds: new Set(suggestion?.plan.meals.map(({ recipe }) => recipe.id)),
+      }, { choose: chooseOnServer(config), onAttempt: setAttempt, isCancelled });
+      if (!isCancelled()) setLatest({ ...details, ...result });
+    } finally {
+      setAttempt(0);
+    }
+  });
   // The next screen reads the saved settings.
   const fill = () => run(async () => {
     await write((db) => savePlanSettings(db, settings));
@@ -94,7 +138,7 @@ function PlanWeek({ data, target, today }: { data: PlanningData; target: DailyTa
     <Screen>
       <Card>
         <Text variant="caption" color="textMuted">Starting</Text>
-        <DayStepper date={start} min={today} onChange={(date) => { setStart(date); setLatest(null); }} />
+        <DayStepper date={start} min={today} onChange={(date) => { setStart(date); clear(); }} />
         <Choices label="Days to plan" options={DAY_OPTIONS} value={String(settings.days)} onChange={(days) => update({ days: Number(days) })} />
         <Text variant="caption" color="textMuted">Meals</Text>
         <Toggles label="Meals" options={SLOT_OPTIONS} values={settings.slots} onChange={(slots) => update({ slots })} />
@@ -105,7 +149,7 @@ function PlanWeek({ data, target, today }: { data: PlanningData; target: DailyTa
         <Choices label="Longest cooking time" options={TIME_OPTIONS} value={String(settings.maxMinutes ?? 'any') as 'any' | '30' | '45' | '60'}
           onChange={(minutes) => update({ maxMinutes: minutes === 'any' ? null : Number(minutes) })} />
         <Toggles label="Planned meals" options={REPLACE_OPTIONS} values={isReplacing ? ['replace'] : []}
-          onChange={(values) => { setIsReplacing(values.length > 0); setLatest(null); }} />
+          onChange={(values) => { setIsReplacing(values.length > 0); clear(); }} />
       </Card>
       {shortage ? (
         <Card>
@@ -114,11 +158,27 @@ function PlanWeek({ data, target, today }: { data: PlanningData; target: DailyTa
         </Card>
       ) : null}
       {error ? <Notice>{error}</Notice> : null}
+      {server ? (
+        <Card>
+          <Field label="What do you feel like eating? (optional)" value={wishes} onChangeText={setWishes} maxLength={MAX_WISHES_LENGTH}
+            placeholder="Light dinners, something Mexican" />
+          <Text variant="caption" color="textMuted">
+            Claude gets this note, your daily targets, your recipes’ names and macros, and food you need to use up. It doesn’t get
+            your allergies: recipes that don’t fit them are left out first. Set allergies in Settings, not here.
+          </Text>
+          <Button label={CLAUDE_LABELS[attempt] ?? (suggestion ? 'Ask Claude for another plan' : 'Plan with Claude')}
+            disabled={isBusy || settings.slots.length === 0}
+            onPress={() => suggestWithClaude(server, suggestion ? suggestion.seed + 1 : 0)} />
+        </Card>
+      ) : null}
       {suggestion ? null : (
-        <Button label="Suggest a plan" disabled={settings.slots.length === 0} onPress={() => suggest(0)} />
+        <Button label={server ? 'Plan without Claude' : 'Suggest a plan'} variant={server ? 'secondary' : 'primary'}
+          disabled={isBusy || settings.slots.length === 0} onPress={() => suggest(0)} />
       )}
       {suggestion ? (
         <>
+          {suggestion.problem ? <Notice>{`${suggestion.problem} This plan was made without Claude.`}</Notice> : null}
+          {suggestion.summary ? <Card><Text>{suggestion.summary}</Text></Card> : null}
           <PlanProblems suggestion={suggestion} />
           {suggestion.plan.days.map((day) => (
             <DayCard key={day.date} day={day} today={today} target={target} meals={suggestion.plan.meals.filter(({ date }) => date === day.date)} />
@@ -126,7 +186,7 @@ function PlanWeek({ data, target, today }: { data: PlanningData; target: DailyTa
           {suggestion.plan.meals.length > 0 ? (
             <>
               <Button label="Save plan" disabled={isBusy} onPress={() => save(suggestion)} />
-              <Button label="Try another" variant="secondary" disabled={isBusy} onPress={() => suggest(suggestion.seed + 1)} />
+              <Button label={server ? 'Try another without Claude' : 'Try another'} variant="secondary" disabled={isBusy} onPress={() => suggest(suggestion.seed + 1)} />
             </>
           ) : null}
         </>
